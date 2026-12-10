@@ -1,0 +1,3334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Durban Dispatch &amp; Invoicing Webspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-active {
+      background-color: #0f766e;
+      color: #ffffff;
+    }
+    .tab-inactive {
+      color: #475569;
+    }
+    .tab-inactive:hover {
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .drop-zone-active {
+      border-color: #0d9488 !important;
+      background-color: #f0fdfa !important;
+    }
+    /* Clean Print Stylesheet: hides all app chrome and prints ONLY the unbranded invoice */
+    @media print {
+      @page {
+        size: A4;
+        margin: 14mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      #app-shell,
+      #toast-container,
+      #modal-backdrop,
+      .no-print {
+        display: none !important;
+      }
+      #print-sheet {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- PRINT-ONLY CLEAN UNBRANDED INVOICE SHEET -->
+  <div id="print-sheet" class="hidden bg-white text-slate-900"></div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="min-h-screen flex flex-col">
+    <!-- Top Header & Navigation -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16 gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-base sm:text-lg font-semibold text-slate-900 truncate">Durban Dispatch &amp; Invoicing</h1>
+              <p class="text-xs text-slate-500 hidden sm:block truncate">Packing list processing, categorisation &amp; monthly load invoicing</p>
+            </div>
+          </div>
+
+          <!-- Mobile menu button -->
+          <button id="mobile-menu-btn" type="button" class="xl:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate-600 hover:bg-slate-100 shrink-0" aria-label="Toggle navigation">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Desktop Nav -->
+          <nav id="desktop-nav" class="hidden xl:flex items-center gap-1 shrink-0" aria-label="Dashboard sections">
+            <button type="button" data-tab="new-invoice" class="nav-tab tab-active whitespace-nowrap px-3 py-2 rounded-lg text-[13px] font-medium transition flex items-center gap-1.5">
+              <i data-lucide="file-plus-2" class="w-4 h-4 shrink-0"></i>
+              <span>New Invoice</span>
+            </button>
+            <button type="button" data-tab="group-list" class="nav-tab tab-inactive whitespace-nowrap px-3 py-2 rounded-lg text-[13px] font-medium transition flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-4 h-4 shrink-0"></i>
+              <span>Upload &amp; Group List</span>
+            </button>
+            <button type="button" data-tab="price-list" class="nav-tab tab-inactive whitespace-nowrap px-3 py-2 rounded-lg text-[13px] font-medium transition flex items-center gap-1.5">
+              <i data-lucide="tags" class="w-4 h-4 shrink-0"></i>
+              <span>Product &amp; Price List</span>
+            </button>
+            <button type="button" data-tab="history" class="nav-tab tab-inactive whitespace-nowrap px-3 py-2 rounded-lg text-[13px] font-medium transition flex items-center gap-1.5">
+              <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+              <span>Invoice History</span>
+              <span id="nav-history-count" class="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold">0</span>
+            </button>
+            <button type="button" data-tab="pending" class="nav-tab tab-inactive whitespace-nowrap px-3 py-2 rounded-lg text-[13px] font-medium transition flex items-center gap-1.5">
+              <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+              <span>Pending Confirmations</span>
+              <span id="nav-pending-badge" class="hidden text-[11px] px-1.5 py-0.5 rounded-full bg-amber-500 text-white font-semibold">0</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- Mobile Collapsible Nav -->
+        <nav id="mobile-nav" class="hidden xl:hidden pb-3 pt-1 border-t border-slate-100 space-y-1">
+          <button type="button" data-tab="new-invoice" class="nav-tab-mobile w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 tab-active">
+            <i data-lucide="file-plus-2" class="w-4 h-4"></i><span>New Invoice</span>
+          </button>
+          <button type="button" data-tab="group-list" class="nav-tab-mobile w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 tab-inactive">
+            <i data-lucide="layers" class="w-4 h-4"></i><span>Upload &amp; Group List</span>
+          </button>
+          <button type="button" data-tab="price-list" class="nav-tab-mobile w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 tab-inactive">
+            <i data-lucide="tags" class="w-4 h-4"></i><span>Product &amp; Price List</span>
+          </button>
+          <button type="button" data-tab="history" class="nav-tab-mobile w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-between tab-inactive">
+            <span class="flex items-center gap-2"><i data-lucide="history" class="w-4 h-4"></i><span>Invoice History</span></span>
+            <span id="mobile-history-count" class="text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold">0</span>
+          </button>
+          <button type="button" data-tab="pending" class="nav-tab-mobile w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-between tab-inactive">
+            <span class="flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4"></i><span>Pending Confirmations</span></span>
+            <span id="mobile-pending-badge" class="hidden text-xs px-2 py-0.5 rounded-full bg-amber-500 text-white font-semibold">0</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: NEW INVOICE                                        -->
+      <!-- ========================================================= -->
+      <section id="view-new-invoice" class="tab-view space-y-6">
+        <!-- Dispatch Meta & Numbering Bar -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Create Dispatch Invoice</h2>
+              <p class="text-sm text-slate-500">Upload or paste a Durban packing list. Every product, quantity, and dispatch date is verified before finalising.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-load-sample-invoice" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-teal-600"></i>
+                Load Sample Packing List
+              </button>
+              <button id="btn-clear-draft" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                Reset Draft
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 pt-4">
+            <!-- Dispatch Date -->
+            <div class="md:col-span-4">
+              <label for="dispatch-date-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Dispatch Date <span class="text-rose-600">*</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <input id="dispatch-date-input" type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                <button id="btn-set-today" type="button" class="shrink-0 px-2.5 py-2 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Today</button>
+              </div>
+              <p id="dispatch-date-hint" class="mt-1.5 text-xs text-amber-700 flex items-center gap-1">
+                <i data-lucide="calendar-clock" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>Confirm the actual dispatch date to assign the monthly invoice number.</span>
+              </p>
+            </div>
+
+            <!-- Dispatch Schedule -->
+            <div class="md:col-span-3">
+              <label for="dispatch-schedule-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Dispatch Schedule
+              </label>
+              <select id="dispatch-schedule-select" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <option value="Weekly">Weekly Dispatch</option>
+                <option value="Bi-Weekly">Every Second Week</option>
+                <option value="Custom">Ad-hoc / Custom Date</option>
+              </select>
+              <p class="mt-1.5 text-xs text-slate-500">Flexible — no fixed date forced.</p>
+            </div>
+
+            <!-- Assigned Invoice Number -->
+            <div class="md:col-span-5">
+              <div class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Assigned Invoice Number (MM-Load)
+              </div>
+              <div id="invoice-number-card" class="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 flex items-center justify-between gap-3">
+                <div>
+                  <div id="assigned-invoice-number" class="text-lg font-bold tracking-tight text-slate-400">Pending Date</div>
+                  <div id="assigned-invoice-meta" class="text-xs text-slate-500">Select dispatch date to calculate MM-01 sequence</div>
+                </div>
+                <div id="month-history-pills" class="text-right text-xs text-slate-500"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Packing List Upload & Paste Card -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold text-slate-900">1. Upload Photo / File or Paste List</h3>
+              <span class="text-[11px] text-slate-500">JPG, PNG, CSV, TXT, XLSX</span>
+            </div>
+
+            <!-- Dropzone (supports photos of packing lists + spreadsheets/text) -->
+            <label id="invoice-dropzone" for="invoice-file-input" class="block border-2 border-dashed border-slate-300 rounded-xl p-4 text-center cursor-pointer hover:border-teal-500 hover:bg-teal-50/30 transition">
+              <input id="invoice-file-input" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.csv,.txt,.tsv,.xlsx,.xls" class="hidden" />
+              <div class="w-10 h-10 rounded-full bg-teal-50 text-teal-700 mx-auto flex items-center justify-center mb-2">
+                <i data-lucide="camera" class="w-5 h-5"></i>
+              </div>
+              <p class="text-sm font-medium text-slate-800">Upload packing list photo or file</p>
+              <p class="text-xs text-slate-500 mt-1">Reads photos, WhatsApp screenshots, old packing lists, CSV &amp; Excel</p>
+              <p id="invoice-file-name" class="text-xs font-medium text-teal-700 mt-2 hidden"></p>
+            </label>
+
+            <!-- OCR Progress Bar -->
+            <div id="invoice-ocr-status" class="hidden rounded-lg border border-teal-200 bg-teal-50 p-3 space-y-1.5">
+              <div class="flex items-center justify-between text-xs font-medium text-teal-900">
+                <span id="invoice-ocr-label" class="flex items-center gap-1.5">
+                  <i data-lucide="scan-text" class="w-3.5 h-3.5 animate-pulse"></i>
+                  Reading text from photo...
+                </span>
+                <span id="invoice-ocr-pct">0%</span>
+              </div>
+              <div class="w-full h-1.5 bg-teal-100 rounded-full overflow-hidden">
+                <div id="invoice-ocr-bar" class="h-full bg-teal-600 transition-all duration-200" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Uploaded Photo Preview Card -->
+            <div id="invoice-photo-preview-card" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-slate-700 flex items-center gap-1.5">
+                  <i data-lucide="image" class="w-3.5 h-3.5 text-teal-700"></i>
+                  Uploaded Packing List Photo
+                </span>
+                <div class="flex items-center gap-2">
+                  <button id="btn-zoom-invoice-photo" type="button" class="text-teal-700 hover:underline font-medium">Enlarge</button>
+                  <button id="btn-remove-invoice-photo" type="button" class="text-slate-500 hover:text-rose-600">Remove</button>
+                </div>
+              </div>
+              <img id="invoice-photo-img" src="" alt="Uploaded packing list" class="max-h-44 w-full object-contain rounded-lg border border-slate-200 bg-white cursor-pointer" />
+              <p class="text-[11px] text-slate-500">Check the extracted text below against your photo — edit any line before processing if needed.</p>
+            </div>
+
+            <!-- Paste / Extracted Text Area -->
+            <div>
+              <label for="invoice-paste-input" class="block text-xs font-medium text-slate-600 mb-1">Packing list text (paste or review text read from photo)</label>
+              <textarea id="invoice-paste-input" rows="7" placeholder="Supports your natural writing style &amp; old dates, e.g.:&#10;14 Nov 2026&#10;Single twirls (21)&#10;- Coconut 4&#10;- Pistachio 2&#10;Pans 2.5kg&#10;- Vanilla 2&#10;- Strawberry 1&#10;2 liter tubs 3&#10;Dry ice 2" class="w-full rounded-lg border border-slate-300 p-3 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-process-packing-list" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium transition shadow-sm">
+                <i data-lucide="scan-line" class="w-4 h-4"></i>
+                Process Packing List
+              </button>
+              <button id="btn-add-manual-line" type="button" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                Add Line
+              </button>
+            </div>
+
+            <!-- Transport & Grouping Options -->
+            <div class="pt-3 border-t border-slate-100 space-y-3">
+              <div class="flex items-center justify-between gap-3">
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                  <input id="toggle-transport" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-500" />
+                  <span class="font-medium">Include Transport</span>
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs text-slate-500">R</span>
+                  <input id="transport-amount-input" type="number" step="0.01" min="0" value="1600.00" class="w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-right font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                  <input id="toggle-group-invoice" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-500" />
+                  <span>Group products by category on invoice</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Verification & Line Items Panel -->
+          <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">2. Verification &amp; Line Items</h3>
+                <p id="draft-status-summary" class="text-xs text-slate-500">Upload or paste a packing list to begin verification.</p>
+              </div>
+              <div id="draft-totals-pill" class="text-right">
+                <div class="text-xs text-slate-500">Estimated Total</div>
+                <div id="draft-grand-total" class="text-lg font-bold text-slate-900">R 0.00</div>
+              </div>
+            </div>
+
+            <!-- Accuracy Gate Banner -->
+            <div id="accuracy-gate-banner" class="hidden mt-3 rounded-lg border p-3 text-xs flex items-start gap-2.5"></div>
+
+            <!-- Lines Container -->
+            <div id="draft-lines-container" class="mt-4 flex-1 space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
+              <div class="text-center py-12 text-slate-400">
+                <i data-lucide="clipboard-list" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                <p class="text-sm font-medium text-slate-500">No packing list loaded yet</p>
+                <p class="text-xs mt-1">Upload a file, paste your packing list, or click "Load Sample Packing List".</p>
+              </div>
+            </div>
+
+            <!-- Action Footer -->
+            <div class="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div class="text-xs text-slate-500">
+                <span id="draft-line-count">0 items</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-preview-invoice" type="button" disabled class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                  <i data-lucide="eye" class="w-4 h-4"></i>
+                  Preview Invoice
+                </button>
+                <button id="btn-finalise-invoice" type="button" disabled class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  Finalise &amp; Save Invoice
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: UPLOAD & GROUP LIST                                -->
+      <!-- ========================================================= -->
+      <section id="view-group-list" class="tab-view hidden space-y-6">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Upload &amp; Group Product List</h2>
+              <p class="text-sm text-slate-500">Organise mixed product lists cleanly into categories with subtotals. Ambiguous items are always flagged for your confirmation and remembered for future lists.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-load-sample-group" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-teal-600"></i>
+                Load Sample Mixed List
+              </button>
+              <button id="btn-clear-group" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-5">
+            <!-- Input Column -->
+            <div class="lg:col-span-5 space-y-4">
+              <label id="group-dropzone" for="group-file-input" class="block border-2 border-dashed border-slate-300 rounded-xl p-5 text-center cursor-pointer hover:border-teal-500 hover:bg-teal-50/30 transition">
+                <input id="group-file-input" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.csv,.txt,.tsv,.xlsx,.xls" class="hidden" />
+                <div class="w-10 h-10 rounded-full bg-teal-50 text-teal-700 mx-auto flex items-center justify-center mb-2">
+                  <i data-lucide="camera" class="w-5 h-5"></i>
+                </div>
+                <p class="text-sm font-medium text-slate-800">Upload photo or file (JPG, PNG, CSV, TXT, XLSX)</p>
+                <p class="text-xs text-slate-500 mt-1">Reads photos &amp; section headers; preserves original descriptions</p>
+              </label>
+              <div id="group-ocr-status" class="hidden rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs text-teal-900 font-medium">
+                Reading text from photo...
+              </div>
+
+              <div>
+                <label for="group-paste-input" class="block text-xs font-medium text-slate-600 mb-1">Or paste product list</label>
+                <textarea id="group-paste-input" rows="8" placeholder="Paste any unordered product list here...&#10;6 x Single Twirls 21 - Pistachio&#10;4 x Flutes 10 - White Chocolate&#10;5 x Hazelnut&#10;3 x Kulfi (14)" class="w-full rounded-lg border border-slate-300 p-3 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+              </div>
+
+              <button id="btn-run-grouping" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium transition shadow-sm">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+                Review &amp; Group Products
+              </button>
+            </div>
+
+            <!-- Grouped Output Column -->
+            <div class="lg:col-span-7 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-900">Organised Categories</h3>
+                  <p id="group-status-text" class="text-xs text-slate-500">No list processed yet.</p>
+                </div>
+                <div id="group-export-actions" class="hidden flex flex-wrap items-center gap-2">
+                  <button id="btn-copy-grouped" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Text
+                  </button>
+                  <button id="btn-download-grouped-csv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>Download CSV
+                  </button>
+                  <button id="btn-send-grouped-to-invoice" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-xs font-medium text-white transition">
+                    <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5"></i>Send to New Invoice
+                  </button>
+                </div>
+              </div>
+
+              <!-- Ambiguous Category Prompts -->
+              <div id="group-pending-container" class="space-y-2.5"></div>
+
+              <!-- Confirmed Grouped Cards -->
+              <div id="group-results-container" class="space-y-3">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 py-12 text-center text-slate-400">
+                  <i data-lucide="layout-grid" class="w-9 h-9 mx-auto mb-2 opacity-50"></i>
+                  <p class="text-sm text-slate-500">Grouped products and category subtotals will appear here.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: PRODUCT & PRICE LIST                               -->
+      <!-- ========================================================= -->
+      <section id="view-price-list" class="tab-view hidden space-y-6">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Master Product &amp; Price Database</h2>
+              <p class="text-sm text-slate-500">All supplied wholesale prices (last column). Updating a price applies only to future invoices — saved historical invoices remain locked.</p>
+            </div>
+            <button id="btn-open-add-product" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium transition shadow-sm shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              Add Product
+            </button>
+          </div>
+
+          <!-- Filters -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-5 relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="price-search-input" type="text" placeholder="Search product, flavour, or category..." class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div class="sm:col-span-4">
+              <select id="price-category-filter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <option value="ALL">All Categories</option>
+              </select>
+            </div>
+            <div class="sm:col-span-3">
+              <select id="price-status-filter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <option value="ALL">All Statuses</option>
+                <option value="PRICED">Confirmed Price</option>
+                <option value="UNPRICED">Price Needed</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Table -->
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  <th class="py-3 px-4">Product</th>
+                  <th class="py-3 px-4">Category</th>
+                  <th class="py-3 px-4 hidden md:table-cell">Known Flavours / Notes</th>
+                  <th class="py-3 px-4 text-right">Unit Price (R)</th>
+                  <th class="py-3 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="price-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Learned Mappings & Category Rules -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">Saved Confirmation &amp; Category Rules</h3>
+              <p class="text-xs text-slate-500">Whenever you confirm a product match or category for future lists, it is retained here.</p>
+            </div>
+            <span id="learned-rules-count" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">0 rules</span>
+          </div>
+          <div id="learned-rules-list" class="divide-y divide-slate-100 text-sm"></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 4: INVOICE HISTORY                                    -->
+      <!-- ========================================================= -->
+      <section id="view-history" class="tab-view hidden space-y-6">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Invoice History &amp; Previous Dispatches</h2>
+              <p class="text-sm text-slate-500">All finalised invoices are permanently locked with their original quantities, descriptions, and prices.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-export-backup" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                Export Backup (JSON)
+              </button>
+              <label for="backup-import-input" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                Import Backup
+                <input id="backup-import-input" type="file" accept=".json" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <!-- KPI Strip -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div class="text-xs font-medium text-slate-500">Matching Invoices</div>
+              <div id="history-kpi-count" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div class="text-xs font-medium text-slate-500">Total Units Dispatched</div>
+              <div id="history-kpi-units" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div class="text-xs font-medium text-slate-500">Total Invoiced Value</div>
+              <div id="history-kpi-value" class="text-2xl font-bold text-teal-700 mt-1">R 0.00</div>
+            </div>
+          </div>
+
+          <!-- Search & Month Filter -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-7 relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="history-search-input" type="text" placeholder="Search by invoice number (e.g. 12-01) or product..." class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div class="sm:col-span-5">
+              <select id="history-month-filter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <option value="ALL">All Dispatch Months</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- History List -->
+          <div id="history-list-container" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 5: PENDING CONFIRMATIONS                              -->
+      <!-- ========================================================= -->
+      <section id="view-pending" class="tab-view hidden space-y-6">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="pb-4 border-b border-slate-100">
+            <h2 class="text-lg font-semibold text-slate-900">Pending Confirmations</h2>
+            <p class="text-sm text-slate-500">Items flagged for unclear descriptions, similar product matches, missing prices, unclear quantities, duplicates, or ambiguous categories. Resolve them here before finalising.</p>
+          </div>
+          <div id="pending-confirmations-container" class="space-y-3"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL BACKDROP (Invoice Preview / History Viewer / Edit Product / Add Product) -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div id="modal-dialog" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+        <h3 id="modal-title" class="text-base font-semibold text-slate-900">Modal</h3>
+        <button id="modal-close-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Close modal">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto flex-1"></div>
+      <div id="modal-footer" class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. GROUNDED MASTER PRODUCT & PRICE DATABASE (Last Column / User Supplied)
+      // =========================================================================
+      const STORAGE_KEY = 'durban_dispatch_invoicing_v2';
+      const LEGACY_STORAGE_KEY = 'durban_dispatch_invoicing_v1';
+
+      const CATEGORIES = [
+        'Single Twirls (21)',
+        'Assorted Twirls (21)',
+        'Twirls (12)',
+        'Single Premium (18)',
+        'Assorted Premium (18)',
+        'Premium (10)',
+        'Single Flavour Choc (15)',
+        'Assorted Choc (15)',
+        'Choc & Specialty Bars',
+        'Fruit Pops (12)',
+        'Bites (20)',
+        'Flutes (10)',
+        'Pans 2.5kg',
+        'Pans 3kg',
+        'Gallery Box (33)',
+        'Sorbet (12)',
+        'Kulfi (14)',
+        'Bonbons',
+        'Tubs & Soft Serve',
+        'Tasters',
+        'Boxes & Cakes',
+        'Dry Ice & Coolers',
+        'Transport'
+      ];
+
+      const TWIRLS_FLAVOURS = [
+        'Coconut', 'Pistachio', 'Hazelnut', 'Liquorice', 'Pecan Crunch',
+        'Toasted Almond', 'Granadilla', 'Mocha', 'Coffee', 'White Chocolate',
+        'Vanilla Bean', 'Turkish Delight'
+      ];
+
+      const PREMIUM_FLAVOURS = [
+        'Strawberry & Cream', 'Mango & Cream', 'Lindt & Pralines', 'Belgian Chocolate',
+        'Mocha Choc', 'Lotus Crumble', 'Choc Mint', 'Snickers',
+        'Bubblegum', 'Sprinkles', 'Cotton Candy'
+      ];
+
+      const CHOC_FLAVOURS = [
+        'Raffaello', 'Choc Almond', 'Choc Almond White', 'Crunchie Caramel', 'Ferrero'
+      ];
+
+      const FLUTES_FLAVOURS = ['Hazelnut', 'White Chocolate'];
+
+      const INITIAL_PRODUCTS = [
+        // Twirls
+        { id: 'p_sf_twirls_21', name: 'Single Flavour Twirls 21', category: 'Single Twirls (21)', price: 173.91, flavours: TWIRLS_FLAVOURS, aliases: ['single twirls 21', 'single twirls (21)', 'single flavour twirls (21)'] },
+        { id: 'p_as_twirls_21', name: 'Assorted Twirls 21', category: 'Assorted Twirls (21)', price: 187.83, flavours: TWIRLS_FLAVOURS, note: 'Mix of any 3 flavours', aliases: ['assorted twirls (21)'] },
+        { id: 'p_sf_twirls_12', name: 'Single Flavour Twirls 12', category: 'Twirls (12)', price: 139.13, flavours: TWIRLS_FLAVOURS, aliases: ['single twirls 12', 'single twirls (12)'] },
+        { id: 'p_as_twirls_12', name: 'Assorted Twirls 12', category: 'Twirls (12)', price: 156.52, flavours: TWIRLS_FLAVOURS, aliases: ['assorted twirls (12)'] },
+
+        // Premium
+        { id: 'p_prem_s_18', name: 'Premium Single 18', category: 'Single Premium (18)', price: 226.09, flavours: PREMIUM_FLAVOURS, aliases: ['single premium 18', 'single premium (18)', 'premium single (18)'] },
+        { id: 'p_prem_a_18', name: 'Premium Assorted 18', category: 'Assorted Premium (18)', price: 246.96, flavours: PREMIUM_FLAVOURS, note: 'Mix of any 3 flavours', aliases: ['assorted premium 18', 'assorted premium (18)', 'premium assorted (18)'] },
+        { id: 'p_prem_s_10', name: 'Premium Single 10', category: 'Premium (10)', price: 160.00, flavours: PREMIUM_FLAVOURS, aliases: ['single premium 10', 'single premium (10)'] },
+        { id: 'p_prem_a_10', name: 'Premium Assorted 10', category: 'Premium (10)', price: 173.91, flavours: PREMIUM_FLAVOURS, aliases: ['assorted premium 10', 'assorted premium (10)'] },
+
+        // Choc
+        { id: 'p_choc_s_15', name: 'Choc Single 15', category: 'Single Flavour Choc (15)', price: 226.09, flavours: CHOC_FLAVOURS, aliases: ['single flavour choc 15', 'single flavour choc (15)', 'single choc 15'] },
+        { id: 'p_choc_a_15', name: 'Choc Assorted 15', category: 'Assorted Choc (15)', price: 250.43, flavours: CHOC_FLAVOURS, aliases: ['assorted choc 15', 'assorted choc (15)'] },
+        { id: 'p_bounty_18', name: 'Bounty 18', category: 'Choc & Specialty Bars', price: 229.57, flavours: [], aliases: ['bounty (18)'] },
+        { id: 'p_dubai_20', name: 'Dubai Choc 20', category: 'Choc & Specialty Bars', price: 260.87, flavours: [], aliases: ['dubai choc (20)'] },
+        { id: 'p_kinder_20', name: 'Kinder 20', category: 'Choc & Specialty Bars', price: 250.43, flavours: [], aliases: ['kinder (20)'] },
+
+        // Fruit Pops, Bites, Flutes, Gallery Box, Sorbet, Kulfi
+        { id: 'p_fruit_pops_12', name: 'Fruit Pops 12', category: 'Fruit Pops (12)', price: 121.74, flavours: [], aliases: ['fruit pops (12)', 'fruit pops'] },
+        { id: 'p_bites_20', name: 'Bites (20)', category: 'Bites (20)', price: 128.50, flavours: [], aliases: ['bites 20', 'bites'] },
+        { id: 'p_flutes_10', name: 'Flutes 10', category: 'Flutes (10)', price: 160.00, flavours: FLUTES_FLAVOURS, aliases: ['flutes (10)', 'flutes'] },
+        { id: 'p_gallery_33', name: 'Gallery Box (33)', category: 'Gallery Box (33)', price: 407.00, flavours: [], aliases: ['gallery box 33', 'gallery box'] },
+        { id: 'p_sorbet_12', name: 'Sorbet 12 Twirls', category: 'Sorbet (12)', price: 153.04, flavours: [], aliases: ['sorbet 12', 'sorbet (12)'] },
+        { id: 'p_as_sorbet_12', name: 'Assorted Sorbet 12 Twirls', category: 'Sorbet (12)', price: 160.00, flavours: [], aliases: ['assorted sorbet 12', 'assorted sorbet (12)'] },
+        { id: 'p_kulfi_14', name: 'Kulfi (14)', category: 'Kulfi (14)', price: 261.00, flavours: [], aliases: ['kulfi 14', 'kulfi'] },
+
+        // Bonbons
+        { id: 'p_bonbons_15', name: 'Bonbons 15', category: 'Bonbons', price: 177.39, flavours: [], aliases: ['bonbons (15)'] },
+        { id: 'p_bonbons_dubai', name: 'Bonbons 15 DUBAI CHOC', category: 'Bonbons', price: 194.78, flavours: [], aliases: ['dubai bonbons', 'bonbons dubai choc'] },
+        { id: 'p_prem_bonbons', name: 'Premium Bonbons', category: 'Bonbons', price: null, flavours: [], note: 'Price not yet confirmed', aliases: [] },
+        { id: 'p_gourmet_bonbons', name: 'Gourmet Bonbons', category: 'Bonbons', price: null, flavours: [], note: 'Price not yet confirmed', aliases: [] },
+
+        // Pans & Bulk Tubs
+        { id: 'p_naeema_25', name: 'NAEEMA 2.5KG', category: 'Pans 2.5kg', price: 506.62, flavours: [], note: '2.5kg pan (any flavour)', aliases: ['naeema 2.5 kg', 'pans 2.5kg', 'pan 2.5kg', '2.5kg pan', '2.5kg pans', '2.5 kg pan', '2.5 kg pans'] },
+        { id: 'p_scoops_3kg', name: 'Scoops 3kg', category: 'Pans 3kg', price: 556.52, flavours: [], note: '3kg pan', aliases: ['scoops 3 kg'] },
+        { id: 'p_premium_3kg', name: 'Premium 3kg', category: 'Pans 3kg', price: 1113.04, flavours: [], note: '3kg premium pan', aliases: ['premium 3 kg'] },
+        { id: 'p_soft_classic_5l', name: 'Soft Serve Mix Classic 5l', category: 'Tubs & Soft Serve', price: 490.43, flavours: [], aliases: [] },
+        { id: 'p_soft_prem_5l', name: 'Soft Serve Mix Premium 5l', category: 'Tubs & Soft Serve', price: 904.35, flavours: [], aliases: [] },
+        { id: 'p_tubs_5l', name: '5l Tubs', category: 'Tubs & Soft Serve', price: 695.65, flavours: [], aliases: ['5l tub', '5 liter tub', '5 liter tubs', '5 litre tub', '5 litre tubs', '5lt tub', '5lt tubs'] },
+        { id: 'p_tubs_2l', name: '2l Tubs', category: 'Tubs & Soft Serve', price: 278.00, flavours: [], note: '2 liter tubs', aliases: ['2l tub', '2l tubs', '2 liter tub', '2 liter tubs', '2 litre tub', '2 litre tubs', '2lt tub', '2lt tubs', '2 l tubs', '2 l tub'] },
+        { id: 'p_tubs_500ml', name: 'Tubs 500ml', category: 'Tubs & Soft Serve', price: 104.35, flavours: [], aliases: ['500ml tubs'] },
+        { id: 'p_tubs_125ml', name: 'Tubs 125ml', category: 'Tubs & Soft Serve', price: 31.30, flavours: [], aliases: ['125ml tubs'] },
+
+        // Tasters & Boxes/Cakes
+        { id: 'p_taster_twirls', name: 'Taster Twirls', category: 'Tasters', price: 163.48, flavours: [], aliases: [] },
+        { id: 'p_taster_prem', name: 'Taster Premium', category: 'Tasters', price: 180.87, flavours: [], aliases: [] },
+        { id: 'p_taster_choc', name: 'Taster Choc', category: 'Tasters', price: 180.87, flavours: [], aliases: [] },
+        { id: 'p_tray_box', name: 'Tray Box', category: 'Boxes & Cakes', price: 250.43, flavours: [], aliases: [] },
+        { id: 'p_single_serving', name: 'Single Serving boxes', category: 'Boxes & Cakes', price: 17.39, flavours: [], aliases: ['single serving box'] },
+        { id: 'p_mini_cake', name: 'Mini Cake', category: 'Boxes & Cakes', price: 118.26, flavours: [], aliases: [] },
+
+        // Dry Ice, Coolers, Transport
+        { id: 'p_dry_ice', name: 'Dry Ice', category: 'Dry Ice & Coolers', price: 100.00, flavours: [], note: 'Not discounted', aliases: [] },
+        { id: 'p_xl_cooler', name: 'XL COOLER', category: 'Dry Ice & Coolers', price: 400.00, flavours: [], note: 'Not discounted', aliases: ['xl cooler box'] },
+        { id: 'p_l_cooler', name: 'L COOLER', category: 'Dry Ice & Coolers', price: 150.00, flavours: [], note: 'Not discounted', aliases: ['l cooler box'] },
+        { id: 'p_transport', name: 'Transport', category: 'Transport', price: 1600.00, flavours: [], note: 'R1,600 unless otherwise stated', aliases: ['durban transport', 'delivery'] }
+      ];
+
+      // =========================================================================
+      // 2. APPLICATION STATE & SAFE PERSISTENCE
+      // =========================================================================
+      let state = {
+        activeTab: 'new-invoice',
+        products: JSON.parse(JSON.stringify(INITIAL_PRODUCTS)),
+        learnedMatches: {},    // normalizedText -> productId
+        learnedCategories: {}, // normalizedText -> categoryName
+        invoices: [],          // Immutable finalised invoices
+        draft: {
+          dispatchDate: '',
+          schedule: 'Weekly',
+          includeTransport: true,
+          transportAmount: 1600.00,
+          groupOnInvoice: true,
+          rawText: '',
+          sourceFileName: '',
+          photoDataUrl: '',
+          lines: []
+        },
+        groupSession: {
+          rawText: '',
+          items: [] // { id, rawDesc, qty, status: 'CONFIRMED'|'NEEDS_CATEGORY', category, candidates, matchedProductId }
+        }
+      };
+
+      function loadState() {
+        try {
+          let raw = localStorage.getItem(STORAGE_KEY);
+          let migratedFromLegacy = false;
+          if (!raw) {
+            raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+            migratedFromLegacy = Boolean(raw);
+          }
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (Array.isArray(saved.products) && saved.products.length > 0) {
+            state.products = saved.products;
+            // Ensure updated aliases & R278 price for 2l Tubs on migration
+            const initMap = {};
+            INITIAL_PRODUCTS.forEach(p => { initMap[p.id] = p; });
+            state.products.forEach(p => {
+              const def = initMap[p.id];
+              if (def) {
+                const mergedAliases = Array.from(new Set([...(p.aliases || []), ...(def.aliases || [])]));
+                p.aliases = mergedAliases;
+                if (migratedFromLegacy && p.id === 'p_tubs_2l') {
+                  p.price = 278.00;
+                }
+              }
+            });
+          }
+          if (saved.learnedMatches && typeof saved.learnedMatches === 'object') state.learnedMatches = saved.learnedMatches;
+          if (saved.learnedCategories && typeof saved.learnedCategories === 'object') state.learnedCategories = saved.learnedCategories;
+          if (Array.isArray(saved.invoices)) state.invoices = saved.invoices;
+          if (migratedFromLegacy) saveState();
+        } catch (err) {
+          // Storage unavailable in sandboxed context; continue in-memory
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            products: state.products,
+            learnedMatches: state.learnedMatches,
+            learnedCategories: state.learnedCategories,
+            invoices: state.invoices
+          }));
+        } catch (err) {
+          // Ignore storage quota or sandbox errors
+        }
+      }
+
+      // =========================================================================
+      // 3. FORMATTING & UTILITY HELPERS
+      // =========================================================================
+      function uid(prefix) {
+        return prefix + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+      }
+
+      function formatRand(val) {
+        if (val === null || val === undefined || isNaN(Number(val))) return '—';
+        const num = Number(val);
+        return 'R ' + num.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/,/g, '.').replace(/\s/g, ',');
+      }
+
+      // Clean consistent Rand format: R 1,234.50
+      function fmtR(val) {
+        if (val === null || val === undefined || isNaN(Number(val))) return '—';
+        const parts = Number(val).toFixed(2).split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        return 'R ' + parts.join('.');
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function normalizeText(str) {
+        return String(str || '')
+          .toLowerCase()
+          .replace(/[()\[\],.:;\/\\–—-]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function getProductById(id) {
+        return state.products.find(p => p.id === id) || null;
+      }
+
+      function formatDateDisplay(isoDate) {
+        if (!isoDate) return 'Not set';
+        const parts = isoDate.split('-');
+        if (parts.length !== 3) return isoDate;
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        if (isNaN(d.getTime())) return isoDate;
+        return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+      }
+
+      function getMonthLabel(yearMonth) {
+        const [y, m] = yearMonth.split('-');
+        const d = new Date(Number(y), Number(m) - 1, 1);
+        return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      }
+
+      function getTodayISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      // =========================================================================
+      // 4. CALENDAR MONTH INVOICE NUMBERING ENGINE (MM-01, MM-02, ...)
+      // =========================================================================
+      function computeNextInvoiceNumber(dispatchDateIso) {
+        if (!dispatchDateIso || !/^\d{4}-\d{2}-\d{2}$/.test(dispatchDateIso)) {
+          return null;
+        }
+        const yearMonth = dispatchDateIso.slice(0, 7); // YYYY-MM
+        const mm = dispatchDateIso.slice(5, 7);        // MM
+
+        const sameMonthInvoices = state.invoices.filter(inv => inv.yearMonth === yearMonth);
+        const usedNumbers = new Set(sameMonthInvoices.map(inv => inv.invoiceNumber));
+        let maxSeq = 0;
+        sameMonthInvoices.forEach(inv => {
+          const match = String(inv.invoiceNumber || '').match(/^\d{2}-(\d+)$/);
+          if (match) {
+            const seq = parseInt(match[1], 10);
+            if (seq > maxSeq) maxSeq = seq;
+          }
+        });
+
+        let nextSeq = maxSeq + 1;
+        let candidate = `${mm}-${String(nextSeq).padStart(2, '0')}`;
+        while (usedNumbers.has(candidate)) {
+          nextSeq++;
+          candidate = `${mm}-${String(nextSeq).padStart(2, '0')}`;
+        }
+
+        const currentYM = getTodayISO().slice(0, 7);
+        return {
+          invoiceNumber: candidate,
+          yearMonth,
+          mm,
+          sequence: nextSeq,
+          existingForMonth: sameMonthInvoices.map(inv => inv.invoiceNumber),
+          isRetrospective: yearMonth < currentYM
+        };
+      }
+
+      // =========================================================================
+      // 5. PACKING LIST PARSER & ZERO-ASSUMPTION MATCHING ENGINE
+      // =========================================================================
+      const MONTH_NAME_MAP = {
+        jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+        apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+        aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+        oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+      };
+
+      function extractDateFromLine(line) {
+        const clean = String(line || '').trim();
+        if (!clean || clean.length > 65) return '';
+
+        // 1. ISO YYYY-MM-DD
+        let m = clean.match(/(?:^|\b)(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:\b|$)/);
+        if (m) {
+          const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+          if (y >= 2020 && y <= 2035 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+            return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          }
+        }
+
+        // 2. DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY (South African DD/MM format)
+        m = clean.match(/(?:^|\b)(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})(?:\b|$)/);
+        if (m) {
+          const d = Number(m[1]), mo = Number(m[2]);
+          let y = Number(m[3]);
+          if (y < 100) y += 2000;
+          if (y >= 2020 && y <= 2035 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+            return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          }
+        }
+
+        // 3. "14 Nov 2026" or "14 November 2026" or "14 Nov"
+        m = clean.match(/(?:^|\b)(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:[,\s]+(\d{2,4}))?(?:\b|$)/i);
+        if (m) {
+          const d = Number(m[1]);
+          const mo = MONTH_NAME_MAP[m[2].toLowerCase()];
+          let y = m[3] ? Number(m[3]) : new Date().getFullYear();
+          if (y < 100) y += 2000;
+          // If no year was written and month is ahead of current month, assume previous year
+          if (!m[3] && mo > (new Date().getMonth() + 1)) y -= 1;
+          if (mo && d >= 1 && d <= 31) {
+            return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          }
+        }
+
+        // 4. "Nov 14, 2026" or "November 14"
+        m = clean.match(/(?:^|\b)(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:[,\s]+(\d{2,4}))?(?:\b|$)/i);
+        if (m) {
+          const mo = MONTH_NAME_MAP[m[1].toLowerCase()];
+          const d = Number(m[2]);
+          let y = m[3] ? Number(m[3]) : new Date().getFullYear();
+          if (y < 100) y += 2000;
+          if (!m[3] && mo > (new Date().getMonth() + 1)) y -= 1;
+          if (mo && d >= 1 && d <= 31) {
+            return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          }
+        }
+
+        return '';
+      }
+
+      // Recognises natural section/product headers written before flavour lists
+      function detectSectionHeader(line) {
+        const cleaned = String(line || '').replace(/^[-•*]+\s*/, '').replace(/:\s*$/, '').trim();
+        const norm = normalizeText(cleaned);
+        if (!norm) return null;
+
+        // If line clearly carries a quantity (e.g. "Single twirls 21 x 5" or "5 x Pans 2.5kg"), it's a line item, not a header
+        if (/^\d+\s*[x×]\s+/i.test(cleaned) || /\s*[x×]\s*\d+\s*$/i.test(cleaned) || /[:–—-]\s*\d+\s*$/.test(cleaned)) {
+          return null;
+        }
+        // Check trailing standalone count not part of pack size (e.g. "(21)", "2.5kg", "3kg", "5l", "2l", "125ml", "500ml")
+        const withoutKnownSizes = cleaned.replace(/\((21|18|15|12|10|20|33|14)\)/g, '').replace(/\b(2\.5\s*kg|3\s*kg|5\s*l|2\s*l|500\s*ml|125\s*ml)\b/gi, '').trim();
+        if (/\s+\d+\s*$/.test(withoutKnownSizes) && !/\b(twirls|premium|choc|flutes|sorbet|pops|bites|kulfi|gallery|bonbons|bounty|kinder|dubai)\s+(21|18|15|12|10|20|33|14)$/i.test(withoutKnownSizes)) {
+          return null;
+        }
+
+        // Pan headers (highest priority — flavours listed under these belong to the pan!)
+        if (/^(?:pans?\s*2\s*5\s*kg|2\s*5\s*kg\s*pans?|naeema\s*2\s*5\s*kg|pans?\s*2\s*5\s*kg\s*any\s*flavour.*)$/i.test(norm)) {
+          return { label: 'Pans 2.5kg', productId: 'p_naeema_25', category: 'Pans 2.5kg', isPan: true, panTier: '2.5kg' };
+        }
+        if (/^(?:scoops?\s*3\s*kg(?:\s*pans?)?|3\s*kg\s*scoops?(?:\s*pans?)?)$/i.test(norm)) {
+          return { label: 'Scoops 3kg', productId: 'p_scoops_3kg', category: 'Pans 3kg', isPan: true, panTier: 'scoops3kg' };
+        }
+        if (/^(?:premium\s*3\s*kg(?:\s*pans?)?|3\s*kg\s*premium(?:\s*pans?)?)$/i.test(norm)) {
+          return { label: 'Premium 3kg', productId: 'p_premium_3kg', category: 'Pans 3kg', isPan: true, panTier: 'premium3kg' };
+        }
+        if (/^(?:pans?\s*3\s*kg|3\s*kg\s*pans?|pans?\s*3\s*kg\s*can\s*be\s*any\s*flavour.*)$/i.test(norm)) {
+          return { label: 'Pans 3kg', productId: null, category: 'Pans 3kg', isPan: true, panTier: '3kg_choose' };
+        }
+
+        // Other category/product headers
+        const headerRules = [
+          { re: /^(?:single\s*(?:flavour\s*)?twirls(?:\s*21)?)$/i, label: 'Single Twirls (21)', productId: 'p_sf_twirls_21', category: 'Single Twirls (21)' },
+          { re: /^(?:assorted\s*twirls(?:\s*21)?)$/i, label: 'Assorted Twirls (21)', productId: 'p_as_twirls_21', category: 'Assorted Twirls (21)' },
+          { re: /^(?:single\s*(?:flavour\s*)?twirls\s*12)$/i, label: 'Single Twirls (12)', productId: 'p_sf_twirls_12', category: 'Twirls (12)' },
+          { re: /^(?:assorted\s*twirls\s*12)$/i, label: 'Assorted Twirls (12)', productId: 'p_as_twirls_12', category: 'Twirls (12)' },
+          { re: /^(?:single\s*premium(?:\s*18)?|premium\s*single(?:\s*18)?)$/i, label: 'Single Premium (18)', productId: 'p_prem_s_18', category: 'Single Premium (18)' },
+          { re: /^(?:assorted\s*premium(?:\s*18)?|premium\s*assorted(?:\s*18)?)$/i, label: 'Assorted Premium (18)', productId: 'p_prem_a_18', category: 'Assorted Premium (18)' },
+          { re: /^(?:single\s*premium\s*10|premium\s*single\s*10)$/i, label: 'Premium Single (10)', productId: 'p_prem_s_10', category: 'Premium (10)' },
+          { re: /^(?:assorted\s*premium\s*10|premium\s*assorted\s*10)$/i, label: 'Premium Assorted (10)', productId: 'p_prem_a_10', category: 'Premium (10)' },
+          { re: /^(?:single\s*(?:flavour\s*)?choc(?:\s*15)?|choc\s*single(?:\s*15)?)$/i, label: 'Single Flavour Choc (15)', productId: 'p_choc_s_15', category: 'Single Flavour Choc (15)' },
+          { re: /^(?:assorted\s*choc(?:\s*15)?|choc\s*assorted(?:\s*15)?)$/i, label: 'Assorted Choc (15)', productId: 'p_choc_a_15', category: 'Assorted Choc (15)' },
+          { re: /^(?:flutes(?:\s*10)?)$/i, label: 'Flutes (10)', productId: 'p_flutes_10', category: 'Flutes (10)' },
+          { re: /^(?:sorbet(?:\s*12)?(?:\s*twirls)?)$/i, label: 'Sorbet (12)', productId: 'p_sorbet_12', category: 'Sorbet (12)' },
+          { re: /^(?:assorted\s*sorbet(?:\s*12)?(?:\s*twirls)?)$/i, label: 'Assorted Sorbet (12)', productId: 'p_as_sorbet_12', category: 'Sorbet (12)' },
+          { re: /^(?:bonbons)$/i, label: 'Bonbons', productId: null, category: 'Bonbons' }
+        ];
+
+        for (const r of headerRules) {
+          if (r.re.test(norm)) return r;
+        }
+        return null;
+      }
+
+      // Checks if a line is a standalone top-level product (so it exits any prior section header like "Pans 2.5kg")
+      function isStandaloneProductLine(desc) {
+        const norm = normalizeText(desc);
+        if (!norm) return false;
+        const standalonePatterns = [
+          /\b(bites|gallery\s*box|kulfi|fruit\s*pops?|dry\s*ice|xl\s*cooler|l\s*cooler|transport|tray\s*box|mini\s*cake|single\s*serving|soft\s*serve|taster|bounty|dubai\s*choc|kinder|bonbons?|flutes)\b/i,
+          /\b(2\s*l(?:it(?:er|re)s?|t)?|5\s*l(?:it(?:er|re)s?|t)?|500\s*ml|125\s*ml)\s*tubs?\b/i,
+          /\b(tubs?\s*(?:125\s*ml|500\s*ml|2\s*l|5\s*l))\b/i,
+          /\b(single|assorted)\s+(?:flavour\s+)?(twirls|premium|choc|sorbet)\b/i,
+          /\b(pans?\s*2\s*5\s*kg|pans?\s*3\s*kg|naeema\s*2\s*5|scoops?\s*3\s*kg|premium\s*3\s*kg)\b/i
+        ];
+        return standalonePatterns.some(re => re.test(norm));
+      }
+
+      function isNoiseLine(line) {
+        const norm = normalizeText(line);
+        if (!norm) return true;
+        const noiseExact = [
+          'packing list', 'durban packing list', 'durban dispatch', 'durban order', 'durban load',
+          'order', 'dispatch', 'a mix of any 3 flavours', 'mix of any 3 flavours',
+          'thanks', 'thank you', 'hi', 'hello', 'good morning', 'good afternoon'
+        ];
+        if (noiseExact.includes(norm)) return true;
+        if (/^(?:total|grand total|subtotal)\s*[:=-]?\s*r?\s*[\d,.]*$/i.test(line.trim())) return true;
+        return false;
+      }
+
+      function parseLineQuantityAndDesc(line) {
+        let desc = line;
+        let qty = null;
+        let qtyUnclear = false;
+
+        // Pattern 1: CSV / Tab separated
+        if (line.includes('\t') || (line.includes(',') && line.split(',').length === 2)) {
+          const sep = line.includes('\t') ? '\t' : ',';
+          const parts = line.split(sep).map(s => s.trim());
+          if (parts.length >= 2) {
+            if (/^\d+(?:\.\d+)?$/.test(parts[1])) {
+              desc = parts[0];
+              qty = parseFloat(parts[1]);
+            } else if (/^\d+(?:\.\d+)?$/.test(parts[0])) {
+              qty = parseFloat(parts[0]);
+              desc = parts[1];
+            }
+          }
+        }
+
+        // Pattern 2: Leading quantity with x ("10 x Coconut" or "10x Bites")
+        if (qty === null) {
+          const mLeadX = line.match(/^(\d+(?:\.\d+)?)\s*[x×]\s+(.+)$/i);
+          if (mLeadX) {
+            qty = parseFloat(mLeadX[1]);
+            desc = mLeadX[2].trim();
+          }
+        }
+
+        // Pattern 3: Trailing x quantity ("Coconut x 10" or "Pans 2.5kg Vanilla x2")
+        if (qty === null) {
+          const mTrailX = line.match(/^(.+?)\s*[x×]\s*(\d+(?:\.\d+)?)$/i);
+          if (mTrailX) {
+            desc = mTrailX[1].trim();
+            qty = parseFloat(mTrailX[2]);
+          }
+        }
+
+        // Pattern 4: Trailing colon, equals, or dash quantity ("Dry Ice: 2", "Coconut - 4", "Vanilla = 2")
+        if (qty === null) {
+          const mTrailSep = line.match(/^(.+?)\s*[:=–—-]\s*(\d+(?:\.\d+)?)$/);
+          if (mTrailSep) {
+            desc = mTrailSep[1].trim();
+            qty = parseFloat(mTrailSep[2]);
+          }
+        }
+
+        // Pattern 5: Leading bare number ("8 Bites (20)", "3 Coconut") — avoid matching "2 liter tubs", "2l tubs", "5l tubs", "2.5kg", "3kg"
+        if (qty === null) {
+          const mLeadNum = line.match(/^(\d+(?:\.\d+)?)\s+([a-zA-Z].+)$/);
+          if (mLeadNum && !/^(?:5\s*l(?:it(?:er|re)s?|t)?|2\s*l(?:it(?:er|re)s?|t)?|2\.5\s*kg|3\s*kg|500\s*ml|125\s*ml)\b/i.test(line)) {
+            qty = parseFloat(mLeadNum[1]);
+            desc = mLeadNum[2].trim();
+          }
+        }
+
+        // Pattern 6: Trailing bare number in user's shorthand ("Coconut 4", "2 liter tubs 3", "Bites (20) 6", "Kulfi 2")
+        // Protect pack-size numbers like "Twirls 21", "Premium 18", "Choc 15", "Flutes 10", "Pops 12", "Bounty 18", "Kinder 20", "Dubai Choc 20"
+        if (qty === null) {
+          const mTrailBare = line.match(/^(.+?)\s+(\d+(?:\.\d+)?)$/);
+          if (mTrailBare) {
+            const left = mTrailBare[1].trim();
+            const num = parseFloat(mTrailBare[2]);
+            const isPackSizeOnly = /(?:twirls|premium|single|assorted|choc|bounty|flutes|bonbons|pops|kinder|dubai\s*choc|sorbet)$/i.test(left) && [10, 12, 14, 15, 18, 20, 21, 33].includes(num);
+            if (!isPackSizeOnly) {
+              desc = left;
+              qty = num;
+            }
+          }
+        }
+
+        // Pattern 7: Unclear marker ("? x Product", "TBD Product")
+        if (qty === null) {
+          const mUnclear = line.match(/^(\?|tbd|tbc)\s*[x×]?\s+(.+)$/i);
+          if (mUnclear) {
+            desc = mUnclear[2].trim();
+            qtyUnclear = true;
+          } else {
+            qtyUnclear = true;
+          }
+        }
+
+        if (qty !== null && (isNaN(qty) || qty <= 0)) {
+          qty = null;
+          qtyUnclear = true;
+        }
+
+        return { description: desc, qty, qtyUnclear };
+      }
+
+      function parseRawPackingList(rawText) {
+        const lines = String(rawText || '').split(/\r?\n/);
+        const parsed = [];
+        let detectedDate = '';
+        let currentSection = null;
+
+        for (let i = 0; i < lines.length; i++) {
+          let rawLine = lines[i].trim();
+          if (!rawLine) {
+            // Blank line resets section context so unrelated items below don't inherit previous section
+            currentSection = null;
+            continue;
+          }
+
+          // 1. Check for dispatch date (supports old/retrospective formats like "14 Nov 2026", "28/10/2026", "Date: 2026-11-12")
+          const maybeDate = extractDateFromLine(rawLine);
+          if (maybeDate && !/[x×]\s*\d+/i.test(rawLine) && !isStandaloneProductLine(rawLine)) {
+            if (!detectedDate) detectedDate = maybeDate;
+            continue;
+          }
+
+          // 2. Skip CSV header or chatter/noise lines
+          if (i === 0 && /^(product|item|description)/i.test(rawLine) && /(qty|quantity|units|count)/i.test(rawLine)) {
+            continue;
+          }
+          if (isNoiseLine(rawLine)) continue;
+
+          // 3. Check if this line is a section/category header (e.g. "Single twirls (21)", "Pans 2.5kg", "Pans 3kg", "Flutes (10)")
+          const secHeader = detectSectionHeader(rawLine);
+          if (secHeader) {
+            currentSection = secHeader;
+            continue;
+          }
+
+          const isBulleted = /^[-•*+]\s+/.test(rawLine);
+          const stripped = rawLine.replace(/^[-•*+]\s+/, '').trim();
+          if (!stripped) continue;
+
+          const { description, qty, qtyUnclear } = parseLineQuantityAndDesc(stripped);
+
+          // If this line is clearly a standalone top-level product (and not bulleted under a section), exit section context
+          let activeSection = currentSection;
+          if (!isBulleted && isStandaloneProductLine(description)) {
+            currentSection = null;
+            activeSection = null;
+          }
+
+          parsed.push({
+            rawLine,
+            description,
+            qty,
+            qtyUnclear,
+            sectionContext: activeSection
+          });
+        }
+
+        return { items: parsed, detectedDate };
+      }
+
+      function scoreCandidate(normDesc, product) {
+        const descTokens = normDesc.split(' ').filter(Boolean);
+        const prodNorm = normalizeText(product.name);
+        const prodTokens = prodNorm.split(' ').filter(Boolean);
+        let score = 0;
+
+        prodTokens.forEach(t => {
+          if (descTokens.includes(t)) score += 3;
+        });
+
+        (product.aliases || []).forEach(al => {
+          const alNorm = normalizeText(al);
+          if (normDesc === alNorm) score += 20;
+          else if (normDesc.includes(alNorm)) score += 10;
+        });
+
+        (product.flavours || []).forEach(fl => {
+          const flNorm = normalizeText(fl);
+          if (normDesc.includes(flNorm)) score += 5;
+        });
+
+        if (normDesc.includes('pan') && (product.category === 'Pans 3kg' || product.category === 'Pans 2.5kg')) score += 6;
+        if (normDesc.includes('3kg') && product.category === 'Pans 3kg') score += 6;
+        if (normDesc.includes('2 5kg') && product.category === 'Pans 2.5kg') score += 6;
+        if ((normDesc.includes('2 liter') || normDesc.includes('2 litre') || normDesc.includes('2l')) && product.id === 'p_tubs_2l') score += 12;
+        if ((normDesc.includes('5 liter') || normDesc.includes('5 litre') || normDesc.includes('5l')) && product.id === 'p_tubs_5l') score += 12;
+        if (normDesc.includes('bonbon') && product.category === 'Bonbons') score += 6;
+        if (normDesc.includes('twirl') && product.name.toLowerCase().includes('twirl')) score += 4;
+        if (normDesc.includes('premium') && product.name.toLowerCase().includes('premium')) score += 4;
+        if (normDesc.includes('assorted') && product.name.toLowerCase().includes('assorted')) score += 4;
+        if (normDesc.includes('single') && product.name.toLowerCase().includes('single')) score += 3;
+        if (normDesc.includes('choc') && product.name.toLowerCase().includes('choc')) score += 3;
+        if (normDesc.includes('flute') && product.name.toLowerCase().includes('flute')) score += 5;
+
+        return score;
+      }
+
+      function matchDescriptionToProduct(description, sectionContext) {
+        const norm = normalizeText(description);
+
+        // 0. If this item was listed under a Section Header (especially Pans 2.5kg, Pans 3kg, Single Twirls, Flutes, etc.)
+        if (sectionContext) {
+          if (sectionContext.isPan) {
+            if (sectionContext.productId) {
+              const panProd = getProductById(sectionContext.productId);
+              if (panProd && panProd.price !== null) {
+                return {
+                  matchType: 'EXACT',
+                  product: panProd,
+                  candidates: [panProd],
+                  reason: `Flavour of ${sectionContext.label}`
+                };
+              }
+            }
+            if (sectionContext.panTier === '3kg_choose') {
+              const scoops = getProductById('p_scoops_3kg');
+              const prem = getProductById('p_premium_3kg');
+              return {
+                matchType: 'NEAR_MATCH',
+                product: null,
+                candidates: [scoops, prem].filter(Boolean),
+                categoryOverride: 'Pans 3kg',
+                isPan3kgChoice: true,
+                reason: '3kg Pan flavour — confirm whether Scoops 3kg (R 556.52) or Premium 3kg (R 1,113.04)'
+              };
+            }
+          } else if (sectionContext.productId) {
+            const secProd = getProductById(sectionContext.productId);
+            if (secProd) {
+              return {
+                matchType: secProd.price !== null ? 'EXACT' : 'MISSING_PRICE',
+                product: secProd,
+                candidates: [secProd],
+                reason: `Listed under ${sectionContext.label}`
+              };
+            }
+          }
+        }
+
+        // 0b. Inline Pan flavour detection (e.g. "Pans 2.5kg - Vanilla", "2.5kg Pan Pistachio", "Scoops 3kg - Choc", "Pans 3kg - Vanilla")
+        if (/\b(?:pans?\s*2\s*5\s*kg|2\s*5\s*kg\s*pans?|naeema\s*2\s*5\s*kg)\b/i.test(norm)) {
+          const p25 = getProductById('p_naeema_25');
+          if (p25) return { matchType: 'EXACT', product: p25, candidates: [p25], reason: '2.5kg Pan flavour' };
+        }
+        if (/\b(?:scoops?\s*3\s*kg|3\s*kg\s*scoops?)\b/i.test(norm)) {
+          const ps3 = getProductById('p_scoops_3kg');
+          if (ps3) return { matchType: 'EXACT', product: ps3, candidates: [ps3], reason: 'Scoops 3kg Pan flavour' };
+        }
+        if (/\b(?:premium\s*3\s*kg|3\s*kg\s*premium)\b/i.test(norm)) {
+          const pp3 = getProductById('p_premium_3kg');
+          if (pp3) return { matchType: 'EXACT', product: pp3, candidates: [pp3], reason: 'Premium 3kg Pan flavour' };
+        }
+        if (/\b(?:pans?\s*3\s*kg|3\s*kg\s*pans?)\b/i.test(norm)) {
+          const scoops = getProductById('p_scoops_3kg');
+          const prem = getProductById('p_premium_3kg');
+          return {
+            matchType: 'NEAR_MATCH',
+            product: null,
+            candidates: [scoops, prem].filter(Boolean),
+            categoryOverride: 'Pans 3kg',
+            isPan3kgChoice: true,
+            reason: '3kg Pan flavour — confirm whether Scoops 3kg (R 556.52) or Premium 3kg (R 1,113.04)'
+          };
+        }
+
+        // 1. Check user's learned matches first
+        if (state.learnedMatches[norm]) {
+          const learnedProd = getProductById(state.learnedMatches[norm]);
+          if (learnedProd) {
+            return {
+              matchType: learnedProd.price !== null ? 'EXACT' : 'MISSING_PRICE',
+              product: learnedProd,
+              candidates: [learnedProd],
+              reason: learnedProd.price !== null ? 'Matched via saved rule' : 'Matched product has no confirmed price yet'
+            };
+          }
+        }
+
+        // 2. Direct exact name or alias match
+        for (const p of state.products) {
+          const pNorm = normalizeText(p.name);
+          const aliases = (p.aliases || []).map(normalizeText);
+          if (norm === pNorm || aliases.includes(norm)) {
+            return {
+              matchType: p.price !== null ? 'EXACT' : 'MISSING_PRICE',
+              product: p,
+              candidates: [p],
+              reason: p.price !== null ? 'Exact match to Master Price List' : 'Product has no confirmed price in Master Price List'
+            };
+          }
+        }
+
+        // 3. Explicit product prefix + flavour
+        for (const p of state.products) {
+          const pNorm = normalizeText(p.name);
+          const allTriggers = [pNorm, ...(p.aliases || []).map(normalizeText)];
+          for (const trig of allTriggers) {
+            if (trig.length >= 6 && norm.startsWith(trig + ' ')) {
+              return {
+                matchType: p.price !== null ? 'EXACT' : 'MISSING_PRICE',
+                product: p,
+                candidates: [p],
+                reason: p.price !== null ? 'Exact product line with flavour/detail' : 'Product has no confirmed price in Master Price List'
+              };
+            }
+          }
+        }
+
+        // 4. Never guess for near/similar/ambiguous matches — gather top candidates
+        const scored = state.products
+          .map(p => ({ product: p, score: scoreCandidate(norm, p) }))
+          .filter(x => x.score >= 3)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 4)
+          .map(x => x.product);
+
+        if (scored.length > 0) {
+          return {
+            matchType: 'NEAR_MATCH',
+            product: null,
+            candidates: scored,
+            reason: 'Similar product found — please confirm before applying a price'
+          };
+        }
+
+        // 5. Completely unknown product
+        return {
+          matchType: 'MISSING_PRICE',
+          product: null,
+          candidates: [],
+          reason: 'Not found in Master Price List — confirm product or add price'
+        };
+      }
+
+      function buildDraftLinesFromParsed(parsedItems) {
+        const lines = parsedItems.map(item => {
+          const sec = item.sectionContext || null;
+          const displayDesc = sec ? `${sec.label} - ${item.description}` : item.description;
+          const res = matchDescriptionToProduct(item.description, sec);
+          let status = 'CONFIRMED';
+          let flagReason = '';
+
+          if (item.qtyUnclear || item.qty === null) {
+            status = 'UNCLEAR_QTY';
+            flagReason = 'Quantity is missing or unclear — please enter the exact quantity';
+          } else if (res.matchType === 'NEAR_MATCH') {
+            status = 'NEAR_MATCH';
+            flagReason = res.reason;
+          } else if (res.matchType === 'MISSING_PRICE') {
+            status = 'MISSING_PRICE';
+            flagReason = res.reason;
+          }
+
+          return {
+            id: uid('line'),
+            originalDescription: displayDesc,
+            qty: item.qty,
+            matchedProductId: res.product ? res.product.id : null,
+            unitPrice: res.product && res.product.price !== null ? res.product.price : null,
+            category: res.product ? res.product.category : (res.categoryOverride || (sec ? sec.category : 'Uncategorised')),
+            status,
+            flagReason,
+            candidates: res.candidates.map(c => c.id),
+            isPan3kgChoice: Boolean(res.isPan3kgChoice),
+            isDuplicate: false,
+            duplicateResolved: false
+          };
+        });
+
+        detectDuplicatesInDraft(lines);
+        return lines;
+      }
+
+      function detectDuplicatesInDraft(lines) {
+        const counts = {};
+        lines.forEach(l => {
+          const key = normalizeText(l.originalDescription);
+          counts[key] = (counts[key] || 0) + 1;
+        });
+        lines.forEach(l => {
+          const key = normalizeText(l.originalDescription);
+          if (counts[key] > 1 && !l.duplicateResolved) {
+            l.isDuplicate = true;
+          } else {
+            l.isDuplicate = false;
+          }
+        });
+      }
+
+      function isLineReady(line) {
+        return (
+          line.status === 'CONFIRMED' &&
+          !line.isDuplicate &&
+          line.qty !== null &&
+          Number(line.qty) > 0 &&
+          line.unitPrice !== null &&
+          !isNaN(Number(line.unitPrice))
+        );
+      }
+
+      // =========================================================================
+      // 6. PRODUCT GROUPING ENGINE (Zero-Guessing Categorisation)
+      // =========================================================================
+      function classifyItemForGrouping(description, sectionContext) {
+        const norm = normalizeText(description);
+
+        // 0. Section context (e.g. flavours listed under Pans 2.5kg, Pans 3kg, Single Twirls, Flutes)
+        if (sectionContext && sectionContext.category) {
+          const matched = matchDescriptionToProduct(description, sectionContext);
+          return {
+            status: 'CONFIRMED',
+            category: sectionContext.category,
+            candidates: [sectionContext.category],
+            matchedProductId: matched.product ? matched.product.id : null,
+            reason: `Grouped under ${sectionContext.label}`
+          };
+        }
+
+        // 1. Check learned category rule first
+        if (state.learnedCategories[norm]) {
+          const matched = matchDescriptionToProduct(description);
+          return {
+            status: 'CONFIRMED',
+            category: state.learnedCategories[norm],
+            candidates: [state.learnedCategories[norm]],
+            matchedProductId: matched.matchType === 'EXACT' && matched.product ? matched.product.id : null,
+            reason: 'Classified via saved category rule'
+          };
+        }
+
+        // 2. Check exact product match or inline pan match
+        const exact = matchDescriptionToProduct(description);
+        if (exact.matchType === 'EXACT' && exact.product) {
+          return {
+            status: 'CONFIRMED',
+            category: exact.product.category,
+            candidates: [exact.product.category],
+            matchedProductId: exact.product.id,
+            reason: 'Matched product category'
+          };
+        }
+        if (exact.categoryOverride) {
+          return {
+            status: 'CONFIRMED',
+            category: exact.categoryOverride,
+            candidates: [exact.categoryOverride],
+            matchedProductId: null,
+            reason: `Matched ${exact.categoryOverride}`
+          };
+        }
+
+        // 3. Check if flavour matches multiple categories (NEVER GUESS!)
+        const matchingCats = new Set();
+        state.products.forEach(p => {
+          (p.flavours || []).forEach(fl => {
+            if (norm.includes(normalizeText(fl))) {
+              matchingCats.add(p.category);
+            }
+          });
+        });
+
+        exact.candidates.forEach(c => matchingCats.add(c.category));
+
+        const catList = Array.from(matchingCats);
+        if (catList.length > 1) {
+          return {
+            status: 'NEEDS_CATEGORY',
+            category: null,
+            candidates: catList.slice(0, 4),
+            matchedProductId: null,
+            reason: 'Could belong to multiple categories — please confirm where it belongs'
+          };
+        }
+
+        return {
+          status: 'NEEDS_CATEGORY',
+          category: null,
+          candidates: catList.length === 1 ? catList : [],
+          matchedProductId: null,
+          reason: 'Description does not specify a confirmed category — please select a category'
+        };
+      }
+
+      // =========================================================================
+      // 7. FILE UPLOAD HELPER (.csv, .txt, .xlsx, .xls)
+      // =========================================================================
+      function handleFileUpload(file, onTextExtracted, options) {
+        if (!file) return;
+        const opts = options || {};
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const isImage = (file.type && file.type.startsWith('image/')) || ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'heic'].includes(ext);
+
+        if (isImage) {
+          const reader = new FileReader();
+          reader.onload = function (e) {
+            const dataUrl = e.target.result;
+            if (typeof opts.onImageLoaded === 'function') opts.onImageLoaded(dataUrl, file.name);
+            runImageOcr(dataUrl, file.name, opts.onProgress, onTextExtracted);
+          };
+          reader.readAsDataURL(file);
+          return;
+        }
+
+        if (ext === 'xlsx' || ext === 'xls') {
+          if (typeof XLSX === 'undefined') {
+            showToast('Excel parser still loading — please try again or paste as text/CSV.', 'warning');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = function (e) {
+            try {
+              const data = new Uint8Array(e.target.result);
+              const wb = XLSX.read(data, { type: 'array' });
+              const firstSheet = wb.Sheets[wb.SheetNames[0]];
+              const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+              const lines = rows
+                .map(row => row.map(cell => String(cell).trim()).filter(Boolean))
+                .filter(row => row.length > 0)
+                .map(row => row.join(', '));
+              onTextExtracted(lines.join('\n'), file.name);
+            } catch (err) {
+              showToast('Could not read Excel file. Try saving as CSV or pasting the text.', 'error');
+            }
+          };
+          reader.readAsArrayBuffer(file);
+        } else {
+          const reader = new FileReader();
+          reader.onload = function (e) {
+            onTextExtracted(String(e.target.result || ''), file.name);
+          };
+          reader.readAsText(file);
+        }
+      }
+
+      function runImageOcr(dataUrl, fileName, onProgress, onTextExtracted) {
+        if (typeof Tesseract === 'undefined' || !Tesseract.recognize) {
+          if (typeof onProgress === 'function') onProgress(100, 'done', 'Photo attached — review or type lines below.');
+          showToast('Photo loaded! Review it on screen and type or paste any lines below.', 'info');
+          return;
+        }
+        if (typeof onProgress === 'function') onProgress(5, 'running', 'Starting photo text scan...');
+        Tesseract.recognize(dataUrl, 'eng', {
+          logger: (m) => {
+            if (m && typeof m.progress === 'number' && typeof onProgress === 'function') {
+              const pct = Math.max(5, Math.round(m.progress * 100));
+              const label = m.status === 'recognizing text' ? 'Reading packing list photo...' : 'Preparing OCR reader...';
+              onProgress(pct, 'running', label);
+            }
+          }
+        }).then((result) => {
+          const text = (result && result.data && result.data.text ? result.data.text : '').trim();
+          if (typeof onProgress === 'function') onProgress(100, 'done', 'Photo read complete');
+          if (!text) {
+            showToast('Could not read text clearly from photo — check the photo preview and enter lines below.', 'warning');
+            return;
+          }
+          onTextExtracted(text, fileName);
+          showToast('Photo scanned — please verify quantities and flavours against your photo.', 'success');
+        }).catch(() => {
+          if (typeof onProgress === 'function') onProgress(100, 'error', 'OCR unavailable');
+          showToast('Photo attached! Automatic scan could not run — you can read from the photo preview and type lines below.', 'warning');
+        });
+      }
+
+      // =========================================================================
+      // 8. TOASTS & MODAL SYSTEM (No alert/confirm/prompt)
+      // =========================================================================
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const colors = {
+          success: 'bg-teal-800 text-white border-teal-700',
+          warning: 'bg-amber-600 text-white border-amber-500',
+          error: 'bg-rose-700 text-white border-rose-600',
+          info: 'bg-slate-800 text-white border-slate-700'
+        };
+        const el = document.createElement('div');
+        el.className = `px-4 py-3 rounded-xl border shadow-lg text-sm font-medium flex items-center gap-2 transition ${colors[type] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0');
+          setTimeout(() => el.remove(), 300);
+        }, 3400);
+      }
+
+      function openModal(title, bodyHtml, footerHtml) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').innerHTML = bodyHtml;
+        document.getElementById('modal-footer').innerHTML = footerHtml || '';
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+        refreshIcons();
+      }
+
+      function closeModal() {
+        document.getElementById('modal-backdrop').classList.add('hidden');
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // =========================================================================
+      // 9. INVOICE RENDERER (Unbranded, Clean, Print & Download Ready)
+      // =========================================================================
+      function buildInvoiceDocumentHtml(invoiceObj) {
+        const grouped = invoiceObj.groupOnInvoice !== false;
+        const productLines = invoiceObj.lines.filter(l => !l.isTransport);
+        const transportLine = invoiceObj.lines.find(l => l.isTransport);
+
+        let tableRowsHtml = '';
+
+        if (grouped) {
+          const groups = {};
+          productLines.forEach(l => {
+            const cat = l.category || 'Other';
+            if (!groups[cat]) groups[cat] = [];
+            groups[cat].push(l);
+          });
+
+          Object.keys(groups).forEach(cat => {
+            const items = groups[cat];
+            const catQty = items.reduce((s, i) => s + Number(i.qty), 0);
+            const catSubtotal = items.reduce((s, i) => s + Number(i.lineTotal), 0);
+
+            tableRowsHtml += `
+              <tr style="background:#f8fafc;">
+                <td colspan="4" style="padding:8px 12px;font-weight:600;font-size:12px;color:#334155;text-transform:uppercase;letter-spacing:0.04em;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;">
+                  ${escapeHtml(cat)}
+                </td>
+              </tr>
+            `;
+
+            items.forEach(item => {
+              tableRowsHtml += `
+                <tr>
+                  <td style="padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#0f172a;">
+                    ${escapeHtml(item.description)}
+                  </td>
+                  <td style="padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;text-align:right;color:#0f172a;">
+                    ${escapeHtml(item.qty)}
+                  </td>
+                  <td style="padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;text-align:right;color:#334155;">
+                    ${fmtR(item.unitPrice)}
+                  </td>
+                  <td style="padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;text-align:right;font-weight:500;color:#0f172a;">
+                    ${fmtR(item.lineTotal)}
+                  </td>
+                </tr>
+              `;
+            });
+
+            if (items.length > 1) {
+              tableRowsHtml += `
+                <tr>
+                  <td style="padding:6px 12px;font-size:12px;color:#64748b;text-align:right;border-bottom:1px solid #e2e8f0;">
+                    ${escapeHtml(cat)} Subtotal
+                  </td>
+                  <td style="padding:6px 12px;font-size:12px;font-weight:600;color:#475569;text-align:right;border-bottom:1px solid #e2e8f0;">
+                    ${catQty}
+                  </td>
+                  <td style="padding:6px 12px;border-bottom:1px solid #e2e8f0;"></td>
+                  <td style="padding:6px 12px;font-size:12px;font-weight:600;color:#334155;text-align:right;border-bottom:1px solid #e2e8f0;">
+                    ${fmtR(catSubtotal)}
+                  </td>
+                </tr>
+              `;
+            }
+          });
+        } else {
+          productLines.forEach(item => {
+            tableRowsHtml += `
+              <tr>
+                <td style="padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;color:#0f172a;">
+                  ${escapeHtml(item.description)}
+                </td>
+                <td style="padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;text-align:right;color:#0f172a;">
+                  ${escapeHtml(item.qty)}
+                </td>
+                <td style="padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;text-align:right;color:#334155;">
+                  ${fmtR(item.unitPrice)}
+                </td>
+                <td style="padding:9px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;text-align:right;font-weight:500;color:#0f172a;">
+                  ${fmtR(item.lineTotal)}
+                </td>
+              </tr>
+            `;
+          });
+        }
+
+        if (transportLine) {
+          tableRowsHtml += `
+            <tr style="background:#f8fafc;">
+              <td style="padding:10px 12px;border-top:1px solid #cbd5e1;font-size:13px;font-weight:500;color:#0f172a;">
+                Transport
+              </td>
+              <td style="padding:10px 12px;border-top:1px solid #cbd5e1;font-size:13px;text-align:right;color:#0f172a;">
+                1
+              </td>
+              <td style="padding:10px 12px;border-top:1px solid #cbd5e1;font-size:13px;text-align:right;color:#334155;">
+                ${fmtR(transportLine.unitPrice)}
+              </td>
+              <td style="padding:10px 12px;border-top:1px solid #cbd5e1;font-size:13px;text-align:right;font-weight:600;color:#0f172a;">
+                ${fmtR(transportLine.lineTotal)}
+              </td>
+            </tr>
+          `;
+        }
+
+        const totalUnits = productLines.reduce((s, l) => s + Number(l.qty), 0);
+
+        return `
+          <div style="font-family:Inter,system-ui,-apple-system,sans-serif;max-width:780px;margin:0 auto;color:#0f172a;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:18px;border-bottom:2px solid #0f172a;margin-bottom:22px;">
+              <div>
+                <div style="font-size:24px;font-weight:700;letter-spacing:-0.02em;color:#0f172a;">INVOICE</div>
+                <div style="font-size:13px;color:#475569;margin-top:4px;">Durban Dispatch</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;">Invoice Number</div>
+                <div style="font-size:22px;font-weight:700;color:#0f172a;margin-top:2px;">${escapeHtml(invoiceObj.invoiceNumber)}</div>
+                <div style="font-size:12px;color:#475569;margin-top:6px;">
+                  Dispatch Date: <strong>${escapeHtml(formatDateDisplay(invoiceObj.dispatchDate))}</strong>
+                </div>
+              </div>
+            </div>
+
+            <table style="width:100%;border-collapse:collapse;margin-bottom:22px;">
+              <thead>
+                <tr style="border-bottom:2px solid #cbd5e1;background:#f8fafc;">
+                  <th style="padding:10px 12px;text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:#475569;">Description</th>
+                  <th style="padding:10px 12px;text-align:right;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:#475569;width:80px;">Qty</th>
+                  <th style="padding:10px 12px;text-align:right;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:#475569;width:120px;">Unit Price</th>
+                  <th style="padding:10px 12px;text-align:right;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:#475569;width:130px;">Line Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${tableRowsHtml}
+              </tbody>
+            </table>
+
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;padding-top:14px;border-top:2px solid #0f172a;">
+              <div style="font-size:12px;color:#64748b;">
+                Total Product Units: <strong style="color:#0f172a;">${totalUnits}</strong>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;">Total Amount</div>
+                <div style="font-size:24px;font-weight:700;color:#0f172a;margin-top:2px;">${fmtR(invoiceObj.totalAmount)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function printInvoiceObject(invoiceObj) {
+        const sheet = document.getElementById('print-sheet');
+        sheet.innerHTML = buildInvoiceDocumentHtml(invoiceObj);
+        window.print();
+      }
+
+      function downloadInvoiceHtml(invoiceObj) {
+        const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Invoice ${escapeHtml(invoiceObj.invoiceNumber)}</title>
+<style>
+  body { font-family: Inter, system-ui, -apple-system, sans-serif; margin: 32px; background: #fff; color: #0f172a; }
+  @media print { body { margin: 12mm; } }
+</style>
+</head>
+<body>
+${buildInvoiceDocumentHtml(invoiceObj)}
+</body>
+</html>`;
+        triggerDownload(`Invoice_${invoiceObj.invoiceNumber}_${invoiceObj.dispatchDate}.html`, html, 'text/html;charset=utf-8');
+      }
+
+      function downloadInvoiceCsv(invoiceObj) {
+        const rows = [['Invoice Number', 'Dispatch Date', 'Category', 'Description', 'Quantity', 'Unit Price (R)', 'Line Total (R)']];
+        invoiceObj.lines.forEach(l => {
+          rows.push([
+            invoiceObj.invoiceNumber,
+            invoiceObj.dispatchDate,
+            l.category || '',
+            l.description,
+            l.qty,
+            Number(l.unitPrice).toFixed(2),
+            Number(l.lineTotal).toFixed(2)
+          ]);
+        });
+        rows.push(['', '', '', 'TOTAL', '', '', Number(invoiceObj.totalAmount).toFixed(2)]);
+        const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        triggerDownload(`Invoice_${invoiceObj.invoiceNumber}_${invoiceObj.dispatchDate}.csv`, csv, 'text/csv;charset=utf-8');
+      }
+
+      function triggerDownload(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // =========================================================================
+      // 10. RENDER FUNCTIONS FOR ALL 5 DASHBOARD SECTIONS
+      // =========================================================================
+      function getPendingCounts() {
+        const invoiceFlags = state.draft.lines.filter(l => !isLineReady(l)).length;
+        const groupFlags = state.groupSession.items.filter(i => i.status !== 'CONFIRMED').length;
+        return { invoiceFlags, groupFlags, total: invoiceFlags + groupFlags };
+      }
+
+      function updateBadges() {
+        const { total } = getPendingCounts();
+        const badge = document.getElementById('nav-pending-badge');
+        const mBadge = document.getElementById('mobile-pending-badge');
+        if (total > 0) {
+          badge.textContent = String(total);
+          mBadge.textContent = String(total);
+          badge.classList.remove('hidden');
+          mBadge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+          mBadge.classList.add('hidden');
+        }
+        document.getElementById('nav-history-count').textContent = String(state.invoices.length);
+        document.getElementById('mobile-history-count').textContent = String(state.invoices.length);
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+        const target = document.getElementById('view-' + tabName);
+        if (target) target.classList.remove('hidden');
+
+        document.querySelectorAll('.nav-tab, .nav-tab-mobile').forEach(btn => {
+          if (btn.dataset.tab === tabName) {
+            btn.classList.remove('tab-inactive');
+            btn.classList.add('tab-active');
+          } else {
+            btn.classList.remove('tab-active');
+            btn.classList.add('tab-inactive');
+          }
+        });
+
+        document.getElementById('mobile-nav').classList.add('hidden');
+        renderAll();
+      }
+
+      function renderNewInvoice() {
+        // Sync inputs
+        const dateInput = document.getElementById('dispatch-date-input');
+        if (dateInput.value !== state.draft.dispatchDate) dateInput.value = state.draft.dispatchDate;
+        document.getElementById('dispatch-schedule-select').value = state.draft.schedule;
+        document.getElementById('toggle-transport').checked = state.draft.includeTransport;
+        document.getElementById('transport-amount-input').value = Number(state.draft.transportAmount).toFixed(2);
+        document.getElementById('toggle-group-invoice').checked = state.draft.groupOnInvoice;
+
+        // Invoice number calculation
+        const numInfo = computeNextInvoiceNumber(state.draft.dispatchDate);
+        const numEl = document.getElementById('assigned-invoice-number');
+        const metaEl = document.getElementById('assigned-invoice-meta');
+        const pillsEl = document.getElementById('month-history-pills');
+        const dateHint = document.getElementById('dispatch-date-hint');
+
+        if (!numInfo) {
+          numEl.textContent = 'Date Required';
+          numEl.className = 'text-base font-semibold text-amber-700';
+          metaEl.textContent = 'Confirm dispatch date to assign MM-01 sequence';
+          pillsEl.innerHTML = '';
+          dateHint.className = 'mt-1.5 text-xs text-amber-700 flex items-center gap-1';
+          dateHint.innerHTML = '<i data-lucide="calendar-clock" class="w-3.5 h-3.5 shrink-0"></i><span>Confirm the actual dispatch date before assigning an invoice number.</span>';
+        } else {
+          numEl.textContent = numInfo.invoiceNumber;
+          numEl.className = 'text-xl font-bold tracking-tight text-teal-800';
+          metaEl.textContent = numInfo.isRetrospective
+            ? `Retrospective dispatch (${getMonthLabel(numInfo.yearMonth)}) — Load #${numInfo.sequence}`
+            : `${getMonthLabel(numInfo.yearMonth)} — Load #${numInfo.sequence}`;
+          pillsEl.innerHTML = numInfo.existingForMonth.length > 0
+            ? `<div class="text-[11px] text-slate-500">Previous in ${numInfo.mm}:</div><div class="font-mono text-xs text-slate-700">${escapeHtml(numInfo.existingForMonth.join(', '))}</div>`
+            : `<span class="inline-block px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 font-medium">First load of month</span>`;
+          dateHint.className = 'mt-1.5 text-xs text-teal-700 flex items-center gap-1';
+          dateHint.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i><span>Dispatch month confirmed: ${escapeHtml(getMonthLabel(numInfo.yearMonth))}</span>`;
+        }
+
+        // Totals & Verification lines
+        const lines = state.draft.lines;
+        const container = document.getElementById('draft-lines-container');
+        const banner = document.getElementById('accuracy-gate-banner');
+        const summaryEl = document.getElementById('draft-status-summary');
+
+        let subtotal = 0;
+        let readyCount = 0;
+        let issueCount = 0;
+
+        lines.forEach(l => {
+          if (isLineReady(l)) {
+            readyCount++;
+            subtotal += Number(l.qty) * Number(l.unitPrice);
+          } else {
+            issueCount++;
+          }
+        });
+
+        const transportVal = state.draft.includeTransport ? (parseFloat(state.draft.transportAmount) || 0) : 0;
+        const grandTotal = subtotal + (lines.length > 0 ? transportVal : 0);
+
+        document.getElementById('draft-grand-total').textContent = fmtR(grandTotal);
+        document.getElementById('draft-line-count').textContent = `${lines.length} product line${lines.length === 1 ? '' : 's'}${state.draft.includeTransport && lines.length > 0 ? ' + Transport' : ''}`;
+
+        if (lines.length === 0) {
+          summaryEl.textContent = 'Upload or paste a packing list to begin verification.';
+          banner.classList.add('hidden');
+          container.innerHTML = `
+            <div class="text-center py-12 text-slate-400">
+              <i data-lucide="clipboard-list" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+              <p class="text-sm font-medium text-slate-500">No packing list loaded yet</p>
+              <p class="text-xs mt-1">Upload a file, paste your packing list, or click "Load Sample Packing List".</p>
+            </div>
+          `;
+        } else {
+          summaryEl.textContent = `${readyCount} confirmed · ${issueCount} need${issueCount === 1 ? 's' : ''} confirmation`;
+
+          if (issueCount > 0 || !numInfo) {
+            banner.className = 'mt-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 text-xs flex items-start gap-2.5';
+            const msgs = [];
+            if (!numInfo) msgs.push('Confirm the Dispatch Date above.');
+            if (issueCount > 0) msgs.push(`Resolve ${issueCount} flagged item${issueCount === 1 ? '' : 's'} below before finalising.`);
+            banner.innerHTML = `<i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i><div><strong>Finalisation locked:</strong> ${escapeHtml(msgs.join(' '))}</div>`;
+            banner.classList.remove('hidden');
+          } else {
+            banner.className = 'mt-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-900 p-3 text-xs flex items-start gap-2.5';
+            banner.innerHTML = `<i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i><div><strong>All items verified.</strong> Review the invoice preview and finalise when ready.</div>`;
+            banner.classList.remove('hidden');
+          }
+
+          container.innerHTML = lines.map(line => renderDraftLineCard(line)).join('');
+        }
+
+        const canFinalise = lines.length > 0 && issueCount === 0 && Boolean(numInfo);
+        document.getElementById('btn-preview-invoice').disabled = !canFinalise;
+        document.getElementById('btn-finalise-invoice').disabled = !canFinalise;
+      }
+
+      function renderDraftLineCard(line) {
+        const prod = line.matchedProductId ? getProductById(line.matchedProductId) : null;
+        const ready = isLineReady(line);
+
+        let badgeHtml = '';
+        let borderClass = 'border-slate-200 bg-white';
+
+        if (line.isDuplicate) {
+          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800">Duplicate Entry</span>`;
+          borderClass = 'border-rose-300 bg-rose-50/40';
+        } else if (line.status === 'UNCLEAR_QTY') {
+          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800">Unclear Quantity</span>`;
+          borderClass = 'border-rose-300 bg-rose-50/40';
+        } else if (line.status === 'MISSING_PRICE') {
+          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800">Missing Price</span>`;
+          borderClass = 'border-rose-300 bg-rose-50/40';
+        } else if (line.status === 'NEAR_MATCH') {
+          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Confirm Product</span>`;
+          borderClass = 'border-amber-300 bg-amber-50/40';
+        } else {
+          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Confirmed</span>`;
+        }
+
+        const lineTotal = ready ? fmtR(Number(line.qty) * Number(line.unitPrice)) : '—';
+
+        // Inline resolution controls when not ready
+        let resolutionHtml = '';
+        if (!ready) {
+          if (line.isDuplicate) {
+            resolutionHtml = `
+              <div class="mt-2.5 pt-2.5 border-t border-rose-200 flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-rose-800 font-medium">Duplicate description detected:</span>
+                <button type="button" data-action="merge-dup" data-line-id="${line.id}" class="px-2.5 py-1 rounded-md bg-teal-700 text-white font-medium hover:bg-teal-800">Merge Quantities</button>
+                <button type="button" data-action="keep-dup" data-line-id="${line.id}" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">Keep Separate</button>
+                <button type="button" data-action="remove-line" data-line-id="${line.id}" class="px-2.5 py-1 rounded-md bg-rose-100 text-rose-800 hover:bg-rose-200">Remove This Entry</button>
+              </div>
+            `;
+          } else if (line.status === 'UNCLEAR_QTY') {
+            resolutionHtml = `
+              <div class="mt-2.5 pt-2.5 border-t border-rose-200 flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-rose-800">Enter confirmed quantity:</span>
+                <input type="number" min="1" step="1" data-qty-input="${line.id}" placeholder="Qty" class="w-20 rounded-md border border-slate-300 px-2 py-1 text-xs bg-white" />
+                <button type="button" data-action="confirm-qty" data-line-id="${line.id}" class="px-2.5 py-1 rounded-md bg-teal-700 text-white font-medium hover:bg-teal-800">Confirm Qty</button>
+              </div>
+            `;
+          } else {
+            const candidateBtns = (line.candidates || [])
+              .map(cid => getProductById(cid))
+              .filter(Boolean)
+              .map(cp => `
+                <button type="button" data-action="pick-candidate" data-line-id="${line.id}" data-prod-id="${cp.id}" class="px-2.5 py-1 rounded-md border border-teal-300 bg-white hover:bg-teal-50 text-teal-900 text-xs font-medium transition">
+                  ${escapeHtml(cp.name)} (${cp.price !== null ? fmtR(cp.price) : 'No price'})
+                </button>
+              `).join('');
+
+            const pricedOptions = state.products
+              .filter(p => p.price !== null)
+              .map(p => `<option value="${p.id}" ${line.matchedProductId === p.id ? 'selected' : ''}>${escapeHtml(p.name)} — ${fmtR(p.price)}</option>`)
+              .join('');
+
+            resolutionHtml = `
+              <div class="mt-2.5 pt-2.5 border-t border-slate-200/80 space-y-2 text-xs">
+                <div class="text-slate-700">${escapeHtml(line.flagReason)}</div>
+                ${candidateBtns ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500">Suggested:</span>${candidateBtns}</div>` : ''}
+                <div class="flex flex-wrap items-center gap-2">
+                  <select data-match-select="${line.id}" class="flex-1 min-w-[200px] rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800">
+                    <option value="">-- Select from Master Price List --</option>
+                    ${pricedOptions}
+                  </select>
+                  <button type="button" data-action="apply-match" data-line-id="${line.id}" class="px-2.5 py-1.5 rounded-md bg-teal-700 text-white font-medium hover:bg-teal-800">Apply</button>
+                  <button type="button" data-action="add-new-price-for-line" data-line-id="${line.id}" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-medium">+ Set New Price</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                    <input type="checkbox" data-remember-match="${line.id}" checked class="rounded border-slate-300 text-teal-700" />
+                    <span>Remember this product match for future packing lists</span>
+                  </label>
+                  ${line.isPan3kgChoice ? `
+                  <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-teal-800 cursor-pointer">
+                    <input type="checkbox" data-apply-all-pan3kg="${line.id}" checked class="rounded border-slate-300 text-teal-700" />
+                    <span>Apply this 3kg tier to all pending Pans 3kg flavours</span>
+                  </label>` : ''}
+                </div>
+              </div>
+            `;
+          }
+        }
+
+        return `
+          <div class="rounded-xl border p-3.5 transition ${borderClass}">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-medium text-sm text-slate-900 break-words">${escapeHtml(line.originalDescription)}</span>
+                  ${badgeHtml}
+                </div>
+                <div class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>Category: <strong class="text-slate-700">${escapeHtml(line.category)}</strong></span>
+                  ${prod ? `<span>Matched: <strong class="text-slate-700">${escapeHtml(prod.name)}</strong></span>` : ''}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3 shrink-0">
+                <div class="text-right">
+                  <div class="flex items-center justify-end gap-1.5 text-xs text-slate-600">
+                    <span>Qty:</span>
+                    <input type="number" min="1" step="1" value="${line.qty !== null ? line.qty : ''}" data-inline-qty="${line.id}" class="w-16 rounded border border-slate-300 px-1.5 py-0.5 text-right text-xs font-semibold text-slate-900 bg-white" />
+                    <span>× ${line.unitPrice !== null ? fmtR(line.unitPrice) : '—'}</span>
+                  </div>
+                  <div class="text-sm font-bold text-slate-900 mt-0.5">${lineTotal}</div>
+                </div>
+                <button type="button" data-action="remove-line" data-line-id="${line.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Remove line">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            ${resolutionHtml}
+          </div>
+        `;
+      }
+
+      function renderGroupList() {
+        const items = state.groupSession.items;
+        const pendingEl = document.getElementById('group-pending-container');
+        const resultsEl = document.getElementById('group-results-container');
+        const statusEl = document.getElementById('group-status-text');
+        const actionsEl = document.getElementById('group-export-actions');
+
+        if (items.length === 0) {
+          statusEl.textContent = 'No list processed yet.';
+          actionsEl.classList.add('hidden');
+          pendingEl.innerHTML = '';
+          resultsEl.innerHTML = `
+            <div class="rounded-xl border border-slate-200 bg-slate-50 py-12 text-center text-slate-400">
+              <i data-lucide="layout-grid" class="w-9 h-9 mx-auto mb-2 opacity-50"></i>
+              <p class="text-sm text-slate-500">Grouped products and category subtotals will appear here.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const pending = items.filter(i => i.status !== 'CONFIRMED');
+        const confirmed = items.filter(i => i.status === 'CONFIRMED');
+
+        statusEl.textContent = `${confirmed.length} categorised · ${pending.length} awaiting your category confirmation`;
+        actionsEl.classList.remove('hidden');
+
+        // Render pending category prompts
+        if (pending.length > 0) {
+          pendingEl.innerHTML = `
+            <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+              <div class="flex items-center gap-2 text-xs font-semibold text-amber-900">
+                <i data-lucide="help-circle" class="w-4 h-4 text-amber-600"></i>
+                <span>Where do these ${pending.length} product${pending.length === 1 ? '' : 's'} belong? (Never guessed)</span>
+              </div>
+              ${pending.map(item => {
+                const candBtns = (item.candidates || []).map(cat => `
+                  <button type="button" data-action="assign-group-cat" data-item-id="${item.id}" data-cat="${escapeHtml(cat)}" class="px-2.5 py-1 rounded-md border border-teal-300 bg-white hover:bg-teal-50 text-teal-900 text-xs font-medium">${escapeHtml(cat)}</button>
+                `).join('');
+                const catOpts = CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+                return `
+                  <div class="rounded-lg bg-white border border-amber-200 p-3 space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold text-slate-900">${escapeHtml(item.rawDesc)}</span>
+                      <span class="text-slate-500">Qty: <strong>${item.qty !== null ? item.qty : '—'}</strong></span>
+                    </div>
+                    <div class="text-slate-600">${escapeHtml(item.reason)}</div>
+                    ${candBtns ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500">Possible categories:</span>${candBtns}</div>` : ''}
+                    <div class="flex flex-wrap items-center gap-2">
+                      <select data-group-cat-select="${item.id}" class="flex-1 min-w-[180px] rounded-md border border-slate-300 px-2 py-1 text-xs bg-white">
+                        <option value="">-- Choose category --</option>
+                        ${catOpts}
+                      </select>
+                      <button type="button" data-action="apply-group-cat" data-item-id="${item.id}" class="px-2.5 py-1 rounded-md bg-teal-700 text-white font-medium hover:bg-teal-800">Confirm Category</button>
+                    </div>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                      <input type="checkbox" data-remember-cat="${item.id}" checked class="rounded border-slate-300 text-teal-700" />
+                      <span>Retain this classification for future lists</span>
+                    </label>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else {
+          pendingEl.innerHTML = '';
+        }
+
+        // Group confirmed items
+        const grouped = {};
+        confirmed.forEach(item => {
+          if (!grouped[item.category]) grouped[item.category] = [];
+          grouped[item.category].push(item);
+        });
+
+        const catKeys = Object.keys(grouped);
+        if (catKeys.length === 0) {
+          resultsEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-6">Confirm the pending items above to see grouped categories.</div>`;
+          return;
+        }
+
+        resultsEl.innerHTML = catKeys.map(cat => {
+          const rows = grouped[cat];
+          const totalQty = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+          let pricedSum = 0;
+          let allPriced = true;
+          rows.forEach(r => {
+            const p = r.matchedProductId ? getProductById(r.matchedProductId) : null;
+            if (p && p.price !== null && r.qty) pricedSum += Number(r.qty) * Number(p.price);
+            else allPriced = false;
+          });
+
+          return `
+            <div class="rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-800">${escapeHtml(cat)}</span>
+                <div class="text-xs text-slate-600 flex items-center gap-3">
+                  <span>Qty Subtotal: <strong class="text-slate-900">${totalQty}</strong></span>
+                  ${pricedSum > 0 ? `<span>Value${allPriced ? '' : ' (partial)'}: <strong class="text-teal-800">${fmtR(pricedSum)}</strong></span>` : ''}
+                </div>
+              </div>
+              <ul class="divide-y divide-slate-100 text-sm">
+                ${rows.map(r => `
+                  <li class="px-4 py-2.5 flex items-center justify-between gap-3">
+                    <span class="text-slate-800">${escapeHtml(r.rawDesc)}</span>
+                    <span class="font-semibold text-slate-900 shrink-0">${r.qty !== null ? r.qty : '—'}</span>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderPriceList() {
+        const search = normalizeText(document.getElementById('price-search-input').value);
+        const catFilter = document.getElementById('price-category-filter').value;
+        const statusFilter = document.getElementById('price-status-filter').value;
+
+        // Populate category dropdown once/dynamically
+        const catSel = document.getElementById('price-category-filter');
+        const currentVal = catSel.value;
+        const uniqueCats = Array.from(new Set(state.products.map(p => p.category)));
+        catSel.innerHTML = `<option value="ALL">All Categories (${state.products.length})</option>` +
+          uniqueCats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        catSel.value = uniqueCats.includes(currentVal) ? currentVal : 'ALL';
+
+        const filtered = state.products.filter(p => {
+          if (catFilter !== 'ALL' && p.category !== catFilter) return false;
+          if (statusFilter === 'PRICED' && p.price === null) return false;
+          if (statusFilter === 'UNPRICED' && p.price !== null) return false;
+          if (search) {
+            const hay = normalizeText(`${p.name} ${p.category} ${(p.flavours || []).join(' ')} ${p.note || ''}`);
+            if (!hay.includes(search)) return false;
+          }
+          return true;
+        });
+
+        const tbody = document.getElementById('price-table-body');
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-sm text-slate-400">No matching products found.</td></tr>`;
+        } else {
+          tbody.innerHTML = filtered.map(p => {
+            const flavourStr = (p.flavours && p.flavours.length > 0)
+              ? p.flavours.join(', ')
+              : (p.note || '—');
+            const priceCell = p.price !== null
+              ? `<span class="font-semibold text-slate-900">${fmtR(p.price)}</span>`
+              : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Price Needed</span>`;
+
+            return `
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="py-3 px-4 font-medium text-slate-900">${escapeHtml(p.name)}</td>
+                <td class="py-3 px-4 text-xs text-slate-600">
+                  <span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">${escapeHtml(p.category)}</span>
+                </td>
+                <td class="py-3 px-4 text-xs text-slate-500 hidden md:table-cell max-w-xs truncate" title="${escapeHtml(flavourStr)}">${escapeHtml(flavourStr)}</td>
+                <td class="py-3 px-4 text-right">${priceCell}</td>
+                <td class="py-3 px-4 text-right">
+                  <button type="button" data-action="edit-product" data-prod-id="${p.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 transition">
+                    <i data-lucide="pencil" class="w-3 h-3"></i>Edit
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        // Render Learned Rules
+        const matchKeys = Object.keys(state.learnedMatches);
+        const catKeys = Object.keys(state.learnedCategories);
+        const totalRules = matchKeys.length + catKeys.length;
+        document.getElementById('learned-rules-count').textContent = `${totalRules} rule${totalRules === 1 ? '' : 's'}`;
+        const rulesEl = document.getElementById('learned-rules-list');
+
+        if (totalRules === 0) {
+          rulesEl.innerHTML = `<div class="py-4 text-xs text-slate-400">No saved confirmation rules yet. Confirm an item with "Remember for future lists" checked to add one.</div>`;
+        } else {
+          let html = '';
+          matchKeys.forEach(k => {
+            const p = getProductById(state.learnedMatches[k]);
+            html += `
+              <div class="py-2.5 flex items-center justify-between gap-3 text-xs">
+                <div>
+                  <span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 font-semibold mr-2">Match</span>
+                  <span class="font-mono text-slate-700">"${escapeHtml(k)}"</span>
+                  <span class="text-slate-400 mx-1.5">→</span>
+                  <strong class="text-slate-900">${escapeHtml(p ? p.name : 'Unknown')}</strong>
+                </div>
+                <button type="button" data-action="delete-match-rule" data-key="${escapeHtml(k)}" class="text-rose-600 hover:underline">Remove</button>
+              </div>
+            `;
+          });
+          catKeys.forEach(k => {
+            html += `
+              <div class="py-2.5 flex items-center justify-between gap-3 text-xs">
+                <div>
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-semibold mr-2">Category</span>
+                  <span class="font-mono text-slate-700">"${escapeHtml(k)}"</span>
+                  <span class="text-slate-400 mx-1.5">→</span>
+                  <strong class="text-slate-900">${escapeHtml(state.learnedCategories[k])}</strong>
+                </div>
+                <button type="button" data-action="delete-cat-rule" data-key="${escapeHtml(k)}" class="text-rose-600 hover:underline">Remove</button>
+              </div>
+            `;
+          });
+          rulesEl.innerHTML = html;
+        }
+      }
+
+      function renderHistory() {
+        const search = normalizeText(document.getElementById('history-search-input').value);
+        const monthSel = document.getElementById('history-month-filter');
+        const currentMonthFilter = monthSel.value;
+
+        const months = Array.from(new Set(state.invoices.map(i => i.yearMonth))).sort().reverse();
+        monthSel.innerHTML = `<option value="ALL">All Dispatch Months</option>` +
+          months.map(m => `<option value="${m}">${escapeHtml(getMonthLabel(m))}</option>`).join('');
+        monthSel.value = months.includes(currentMonthFilter) ? currentMonthFilter : 'ALL';
+        const activeMonth = monthSel.value;
+
+        const filtered = state.invoices
+          .filter(inv => {
+            if (activeMonth !== 'ALL' && inv.yearMonth !== activeMonth) return false;
+            if (search) {
+              const hay = normalizeText(inv.invoiceNumber + ' ' + inv.dispatchDate + ' ' + inv.lines.map(l => l.description).join(' '));
+              if (!hay.includes(search)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => b.dispatchDate.localeCompare(a.dispatchDate) || b.createdAt.localeCompare(a.createdAt));
+
+        const totalUnits = filtered.reduce((sum, inv) => sum + inv.lines.filter(l => !l.isTransport).reduce((s, l) => s + Number(l.qty), 0), 0);
+        const totalValue = filtered.reduce((sum, inv) => sum + Number(inv.totalAmount), 0);
+
+        document.getElementById('history-kpi-count').textContent = String(filtered.length);
+        document.getElementById('history-kpi-units').textContent = String(totalUnits);
+        document.getElementById('history-kpi-value').textContent = fmtR(totalValue);
+
+        const listEl = document.getElementById('history-list-container');
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="rounded-xl border border-slate-200 bg-slate-50 py-14 text-center text-slate-400">
+              <i data-lucide="archive" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+              <p class="text-sm font-medium text-slate-600">${state.invoices.length === 0 ? 'No finalised invoices yet' : 'No invoices match your filter'}</p>
+              <p class="text-xs mt-1">Finalised invoices are saved permanently here and never change when prices are updated.</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(inv => {
+          const prodLines = inv.lines.filter(l => !l.isTransport);
+          const units = prodLines.reduce((s, l) => s + Number(l.qty), 0);
+          return `
+            <div class="rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <div class="px-3 py-2 rounded-lg bg-teal-50 border border-teal-100 text-center shrink-0">
+                  <div class="text-[10px] font-semibold uppercase text-teal-700">Invoice</div>
+                  <div class="text-base font-bold text-teal-900 font-mono">${escapeHtml(inv.invoiceNumber)}</div>
+                </div>
+                <div>
+                  <div class="text-sm font-semibold text-slate-900">Dispatch: ${escapeHtml(formatDateDisplay(inv.dispatchDate))}</div>
+                  <div class="text-xs text-slate-500 mt-0.5">
+                    ${prodLines.length} product line${prodLines.length === 1 ? '' : 's'} · ${units} total units · ${escapeHtml(inv.schedule || 'Weekly')}
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between sm:justify-end gap-3">
+                <div class="text-right">
+                  <div class="text-xs text-slate-500">Total</div>
+                  <div class="text-base font-bold text-slate-900">${fmtR(inv.totalAmount)}</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-action="view-history-invoice" data-inv-id="${inv.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium transition">
+                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>Open
+                  </button>
+                  <button type="button" data-action="print-history-invoice" data-inv-id="${inv.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition" title="Print / Save PDF">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" data-action="download-history-invoice" data-inv-id="${inv.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition" title="Download HTML">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderPendingConfirmations() {
+        const container = document.getElementById('pending-confirmations-container');
+        const invIssues = state.draft.lines.filter(l => !isLineReady(l));
+        const grpIssues = state.groupSession.items.filter(i => i.status !== 'CONFIRMED');
+
+        if (invIssues.length === 0 && grpIssues.length === 0) {
+          container.innerHTML = `
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 py-12 text-center">
+              <i data-lucide="check-circle-2" class="w-10 h-10 text-emerald-600 mx-auto mb-2"></i>
+              <p class="text-sm font-semibold text-emerald-900">All clear — no pending confirmations</p>
+              <p class="text-xs text-emerald-700 mt-1">Any unclear products, missing prices, duplicates, or ambiguous categories will appear here.</p>
+            </div>
+          `;
+          return;
+        }
+
+        let html = '';
+
+        if (invIssues.length > 0) {
+          html += `
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">New Invoice Packing List (${invIssues.length})</h3>
+                <button type="button" data-jump-tab="new-invoice" class="text-xs font-medium text-teal-700 hover:underline">Go to New Invoice →</button>
+              </div>
+              ${invIssues.map(l => renderDraftLineCard(l)).join('')}
+            </div>
+          `;
+        }
+
+        if (grpIssues.length > 0) {
+          html += `
+            <div class="space-y-2.5 ${invIssues.length > 0 ? 'pt-4 border-t border-slate-200' : ''}">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Upload &amp; Group List (${grpIssues.length})</h3>
+                <button type="button" data-jump-tab="group-list" class="text-xs font-medium text-teal-700 hover:underline">Go to Upload &amp; Group List →</button>
+              </div>
+              ${grpIssues.map(item => {
+                const catOpts = CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+                const candBtns = (item.candidates || []).map(cat => `
+                  <button type="button" data-action="assign-group-cat" data-item-id="${item.id}" data-cat="${escapeHtml(cat)}" class="px-2.5 py-1 rounded-md border border-teal-300 bg-white hover:bg-teal-50 text-teal-900 text-xs font-medium">${escapeHtml(cat)}</button>
+                `).join('');
+                return `
+                  <div class="rounded-xl border border-amber-300 bg-amber-50/40 p-3.5 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                      <span class="font-semibold text-sm text-slate-900">${escapeHtml(item.rawDesc)}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">Category Needed</span>
+                    </div>
+                    <div class="text-slate-600">${escapeHtml(item.reason)}</div>
+                    ${candBtns ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-slate-500">Possible:</span>${candBtns}</div>` : ''}
+                    <div class="flex flex-wrap items-center gap-2">
+                      <select data-group-cat-select="${item.id}" class="flex-1 min-w-[180px] rounded-md border border-slate-300 px-2 py-1.5 text-xs bg-white">
+                        <option value="">-- Choose category --</option>
+                        ${catOpts}
+                      </select>
+                      <button type="button" data-action="apply-group-cat" data-item-id="${item.id}" class="px-3 py-1.5 rounded-md bg-teal-700 text-white font-medium hover:bg-teal-800">Confirm Category</button>
+                    </div>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                      <input type="checkbox" data-remember-cat="${item.id}" checked class="rounded border-slate-300 text-teal-700" />
+                      <span>Retain this classification for future lists</span>
+                    </label>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+
+        container.innerHTML = html;
+      }
+
+      function renderAll() {
+        updateBadges();
+        renderNewInvoice();
+        renderGroupList();
+        renderPriceList();
+        renderHistory();
+        renderPendingConfirmations();
+        refreshIcons();
+      }
+
+      // =========================================================================
+      // 11. BUILD PREVIEW / FINALISE INVOICE SNAPSHOT
+      // =========================================================================
+      function buildCurrentInvoiceObject() {
+        const numInfo = computeNextInvoiceNumber(state.draft.dispatchDate);
+        if (!numInfo) return null;
+
+        const lines = state.draft.lines.map(l => ({
+          description: l.originalDescription,
+          category: l.category,
+          matchedProductId: l.matchedProductId,
+          qty: Number(l.qty),
+          unitPrice: Number(l.unitPrice),
+          lineTotal: Number((Number(l.qty) * Number(l.unitPrice)).toFixed(2)),
+          isTransport: false
+        }));
+
+        if (state.draft.includeTransport) {
+          const tAmt = Number(parseFloat(state.draft.transportAmount) || 0);
+          lines.push({
+            description: 'Transport',
+            category: 'Transport',
+            matchedProductId: 'p_transport',
+            qty: 1,
+            unitPrice: tAmt,
+            lineTotal: Number(tAmt.toFixed(2)),
+            isTransport: true
+          });
+        }
+
+        const totalAmount = Number(lines.reduce((s, l) => s + l.lineTotal, 0).toFixed(2));
+
+        return {
+          id: uid('inv'),
+          invoiceNumber: numInfo.invoiceNumber,
+          yearMonth: numInfo.yearMonth,
+          dispatchDate: state.draft.dispatchDate,
+          schedule: state.draft.schedule,
+          groupOnInvoice: state.draft.groupOnInvoice,
+          lines,
+          totalAmount,
+          createdAt: new Date().toISOString()
+        };
+      }
+
+      function openInvoicePreviewModal(invObj, isHistorical) {
+        const title = isHistorical
+          ? `Saved Invoice ${invObj.invoiceNumber} (${formatDateDisplay(invObj.dispatchDate)})`
+          : `Invoice Preview — ${invObj.invoiceNumber}`;
+
+        const bodyHtml = `
+          <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
+            ${buildInvoiceDocumentHtml(invObj)}
+          </div>
+        `;
+
+        const footerHtml = isHistorical
+          ? `
+            <button type="button" id="modal-btn-dl-csv" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>Download CSV
+            </button>
+            <button type="button" id="modal-btn-dl-html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">
+              <i data-lucide="download" class="w-4 h-4"></i>Download Invoice
+            </button>
+            <button type="button" id="modal-btn-print" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium">
+              <i data-lucide="printer" class="w-4 h-4"></i>Print / Save PDF
+            </button>
+          `
+          : `
+            <button type="button" id="modal-btn-cancel" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">Back to Edit</button>
+            <button type="button" id="modal-btn-print" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">
+              <i data-lucide="printer" class="w-4 h-4"></i>Print Preview
+            </button>
+            <button type="button" id="modal-btn-confirm-finalise" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>Finalise &amp; Save Invoice ${escapeHtml(invObj.invoiceNumber)}
+            </button>
+          `;
+
+        openModal(title, bodyHtml, footerHtml);
+
+        const printBtn = document.getElementById('modal-btn-print');
+        if (printBtn) printBtn.addEventListener('click', () => printInvoiceObject(invObj));
+
+        const dlHtmlBtn = document.getElementById('modal-btn-dl-html');
+        if (dlHtmlBtn) dlHtmlBtn.addEventListener('click', () => downloadInvoiceHtml(invObj));
+
+        const dlCsvBtn = document.getElementById('modal-btn-dl-csv');
+        if (dlCsvBtn) dlCsvBtn.addEventListener('click', () => downloadInvoiceCsv(invObj));
+
+        const cancelBtn = document.getElementById('modal-btn-cancel');
+        if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+
+        const finalBtn = document.getElementById('modal-btn-confirm-finalise');
+        if (finalBtn) {
+          finalBtn.addEventListener('click', () => {
+            finaliseCurrentDraft();
+            closeModal();
+          });
+        }
+      }
+
+      function finaliseCurrentDraft() {
+        const invObj = buildCurrentInvoiceObject();
+        if (!invObj) {
+          showToast('Please confirm the dispatch date before finalising.', 'warning');
+          return;
+        }
+        // Deep clone to ensure complete immutability
+        const snapshot = JSON.parse(JSON.stringify(invObj));
+        state.invoices.push(snapshot);
+        saveState();
+
+        // Reset draft lines for next load (keep schedule/transport preferences)
+        state.draft.lines = [];
+        state.draft.rawText = '';
+        state.draft.sourceFileName = '';
+        document.getElementById('invoice-paste-input').value = '';
+        const fnEl = document.getElementById('invoice-file-name');
+        fnEl.textContent = '';
+        fnEl.classList.add('hidden');
+
+        renderAll();
+        showToast(`Invoice ${snapshot.invoiceNumber} finalised and saved to History.`, 'success');
+        openInvoicePreviewModal(snapshot, true);
+      }
+
+      // =========================================================================
+      // 12. PRODUCT ADD / EDIT MODALS
+      // =========================================================================
+      function openProductModal(product, onSavedCallback) {
+        const isEdit = Boolean(product);
+        const catOpts = CATEGORIES.map(c => `<option value="${escapeHtml(c)}" ${product && product.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+
+        const bodyHtml = `
+          <form id="product-form" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Product Name <span class="text-rose-600">*</span></label>
+              <input id="pf-name" type="text" required value="${escapeHtml(product ? product.name : '')}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+                <select id="pf-category" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  ${catOpts}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Price (R) <span class="text-rose-600">*</span></label>
+                <input id="pf-price" type="number" step="0.01" min="0" required value="${product && product.price !== null ? Number(product.price).toFixed(2) : ''}" placeholder="0.00" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Flavours (comma separated, optional)</label>
+              <input id="pf-flavours" type="text" value="${escapeHtml(product && product.flavours ? product.flavours.join(', ') : '')}" placeholder="e.g. Coconut, Pistachio, Hazelnut" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            ${isEdit ? `<p class="text-xs text-slate-500">Updating this price applies only to future invoices. Previously saved invoices remain unchanged.</p>` : ''}
+          </form>
+        `;
+
+        const footerHtml = `
+          <button type="button" id="pf-cancel" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="button" id="pf-save" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium">${isEdit ? 'Save Changes' : 'Add to Price List'}</button>
+        `;
+
+        openModal(isEdit ? 'Edit Product & Price' : 'Add Product to Master Price List', bodyHtml, footerHtml);
+
+        document.getElementById('pf-cancel').addEventListener('click', closeModal);
+        document.getElementById('pf-save').addEventListener('click', () => {
+          const name = document.getElementById('pf-name').value.trim();
+          const category = document.getElementById('pf-category').value;
+          const priceVal = parseFloat(document.getElementById('pf-price').value);
+          const flavoursRaw = document.getElementById('pf-flavours').value.trim();
+
+          if (!name) {
+            showToast('Please enter a product name.', 'warning');
+            return;
+          }
+          if (isNaN(priceVal) || priceVal < 0) {
+            showToast('Please enter a valid confirmed price.', 'warning');
+            return;
+          }
+
+          const flavours = flavoursRaw ? flavoursRaw.split(',').map(s => s.trim()).filter(Boolean) : [];
+          let savedProd;
+
+          if (isEdit) {
+            product.name = name;
+            product.category = category;
+            product.price = Number(priceVal.toFixed(2));
+            product.flavours = flavours;
+            savedProd = product;
+            showToast(`Updated price for ${name} to ${fmtR(product.price)}.`, 'success');
+          } else {
+            savedProd = {
+              id: uid('p'),
+              name,
+              category,
+              price: Number(priceVal.toFixed(2)),
+              flavours,
+              aliases: []
+            };
+            state.products.push(savedProd);
+            showToast(`Added ${name} (${fmtR(savedProd.price)}) to Master Price List.`, 'success');
+          }
+
+          saveState();
+          closeModal();
+          if (typeof onSavedCallback === 'function') onSavedCallback(savedProd);
+          renderAll();
+        });
+      }
+
+      // =========================================================================
+      // 13. EVENT LISTENERS & DELEGATED HANDLERS
+      // =========================================================================
+      function bindEvents() {
+        // Navigation tabs
+        document.querySelectorAll('.nav-tab, .nav-tab-mobile').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+          document.getElementById('mobile-nav').classList.toggle('hidden');
+        });
+
+        // Modal close
+        document.getElementById('modal-close-btn').addEventListener('click', closeModal);
+        document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+          if (e.target === e.currentTarget) closeModal();
+        });
+
+        // Dispatch meta controls
+        document.getElementById('dispatch-date-input').addEventListener('change', (e) => {
+          state.draft.dispatchDate = e.target.value;
+          renderNewInvoice();
+          refreshIcons();
+        });
+
+        document.getElementById('btn-set-today').addEventListener('click', () => {
+          state.draft.dispatchDate = getTodayISO();
+          renderNewInvoice();
+          refreshIcons();
+        });
+
+        document.getElementById('dispatch-schedule-select').addEventListener('change', (e) => {
+          state.draft.schedule = e.target.value;
+        });
+
+        document.getElementById('toggle-transport').addEventListener('change', (e) => {
+          state.draft.includeTransport = e.target.checked;
+          renderNewInvoice();
+          refreshIcons();
+        });
+
+        document.getElementById('transport-amount-input').addEventListener('input', (e) => {
+          state.draft.transportAmount = parseFloat(e.target.value) || 0;
+          renderNewInvoice();
+          refreshIcons();
+        });
+
+        document.getElementById('toggle-group-invoice').addEventListener('change', (e) => {
+          state.draft.groupOnInvoice = e.target.checked;
+        });
+
+        // Packing List file upload + drag & drop
+        const invFileInput = document.getElementById('invoice-file-input');
+        const invDropzone = document.getElementById('invoice-dropzone');
+
+        function handleInvoiceFileSelected(file) {
+          const ocrBox = document.getElementById('invoice-ocr-status');
+          const ocrLabel = document.getElementById('invoice-ocr-label');
+          const ocrPct = document.getElementById('invoice-ocr-pct');
+          const ocrBar = document.getElementById('invoice-ocr-bar');
+
+          handleFileUpload(file, (text, fileName) => {
+            document.getElementById('invoice-paste-input').value = text;
+            const fnEl = document.getElementById('invoice-file-name');
+            fnEl.textContent = 'Loaded: ' + fileName;
+            fnEl.classList.remove('hidden');
+            processPackingListText(text);
+          }, {
+            onImageLoaded: (dataUrl, fileName) => {
+              state.draft.photoDataUrl = dataUrl;
+              const fnEl = document.getElementById('invoice-file-name');
+              fnEl.textContent = 'Photo: ' + fileName;
+              fnEl.classList.remove('hidden');
+              document.getElementById('invoice-photo-img').src = dataUrl;
+              document.getElementById('invoice-photo-preview-card').classList.remove('hidden');
+            },
+            onProgress: (pct, status, label) => {
+              if (status === 'running') {
+                ocrBox.classList.remove('hidden');
+                ocrLabel.textContent = label || 'Reading photo...';
+                ocrPct.textContent = pct + '%';
+                ocrBar.style.width = pct + '%';
+              } else {
+                setTimeout(() => ocrBox.classList.add('hidden'), 600);
+              }
+            }
+          });
+        }
+
+        invFileInput.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          handleInvoiceFileSelected(file);
+          invFileInput.value = '';
+        });
+
+        const zoomPhoto = () => {
+          if (!state.draft.photoDataUrl) return;
+          openModal(
+            'Packing List Photo',
+            `<div class="flex justify-center"><img src="${state.draft.photoDataUrl}" alt="Packing list full view" class="max-w-full max-h-[70vh] rounded-lg border border-slate-200" /></div>`,
+            `<button type="button" id="photo-modal-close" class="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium">Close</button>`
+          );
+          const cBtn = document.getElementById('photo-modal-close');
+          if (cBtn) cBtn.addEventListener('click', closeModal);
+        };
+        document.getElementById('btn-zoom-invoice-photo').addEventListener('click', zoomPhoto);
+        document.getElementById('invoice-photo-img').addEventListener('click', zoomPhoto);
+        document.getElementById('btn-remove-invoice-photo').addEventListener('click', () => {
+          state.draft.photoDataUrl = '';
+          document.getElementById('invoice-photo-img').src = '';
+          document.getElementById('invoice-photo-preview-card').classList.add('hidden');
+        });
+
+        ['dragenter', 'dragover'].forEach(ev => {
+          invDropzone.addEventListener(ev, (e) => { e.preventDefault(); invDropzone.classList.add('drop-zone-active'); });
+        });
+        ['dragleave', 'drop'].forEach(ev => {
+          invDropzone.addEventListener(ev, (e) => { e.preventDefault(); invDropzone.classList.remove('drop-zone-active'); });
+        });
+        invDropzone.addEventListener('drop', (e) => {
+          const file = e.dataTransfer.files[0];
+          if (file) handleInvoiceFileSelected(file);
+        });
+
+        // Process packing list button
+        document.getElementById('btn-process-packing-list').addEventListener('click', () => {
+          const txt = document.getElementById('invoice-paste-input').value.trim();
+          if (!txt) {
+            showToast('Upload a file or paste a packing list first.', 'warning');
+            return;
+          }
+          processPackingListText(txt);
+        });
+
+        // Sample packing list (demonstrates exact matches, near match, missing price, duplicate)
+        document.getElementById('btn-load-sample-invoice').addEventListener('click', () => {
+          const sample = [
+            '14 Nov 2026',
+            'Single twirls (21)',
+            '- Coconut 6',
+            '- Pistachio 4',
+            '- Hazelnut 3',
+            '',
+            'Pans 2.5kg',
+            '- Vanilla 2',
+            '- Strawberry 1',
+            '',
+            'Pans 3kg',
+            '- Pistachio 2',
+            '- Choc Mint 1',
+            '',
+            '2 liter tubs 4',
+            'Bites (20) 6',
+            'Kulfi (14) 3',
+            'Dry Ice 2'
+          ].join('\n');
+          document.getElementById('invoice-paste-input').value = sample;
+          state.draft.dispatchDate = '';
+          processPackingListText(sample);
+          showToast('Sample old packing list loaded — November date, Pan flavours & 2 liter tubs (R278) parsed automatically.', 'info');
+        });
+
+        // Reset draft
+        document.getElementById('btn-clear-draft').addEventListener('click', () => {
+          state.draft.lines = [];
+          state.draft.rawText = '';
+          state.draft.photoDataUrl = '';
+          document.getElementById('invoice-paste-input').value = '';
+          document.getElementById('invoice-file-name').classList.add('hidden');
+          document.getElementById('invoice-photo-preview-card').classList.add('hidden');
+          document.getElementById('invoice-photo-img').src = '';
+          renderAll();
+        });
+
+        // Add manual line
+        document.getElementById('btn-add-manual-line').addEventListener('click', () => {
+          const pricedOptions = state.products
+            .filter(p => p.price !== null)
+            .map(p => `<option value="${p.id}">${escapeHtml(p.name)} — ${fmtR(p.price)}</option>`)
+            .join('');
+          openModal(
+            'Add Product Line to Invoice',
+            `<div class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Product from Master Price List</label>
+                <select id="ml-prod" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">${pricedOptions}</select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Flavour / Description Note (optional)</label>
+                <input id="ml-note" type="text" placeholder="e.g. Coconut or Snickers" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity</label>
+                <input id="ml-qty" type="number" min="1" step="1" value="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+            </div>`,
+            `<button type="button" id="ml-cancel" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700">Cancel</button>
+             <button type="button" id="ml-add" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium">Add Line</button>`
+          );
+          document.getElementById('ml-cancel').addEventListener('click', closeModal);
+          document.getElementById('ml-add').addEventListener('click', () => {
+            const p = getProductById(document.getElementById('ml-prod').value);
+            const note = document.getElementById('ml-note').value.trim();
+            const qty = parseFloat(document.getElementById('ml-qty').value);
+            if (!p || isNaN(qty) || qty <= 0) {
+              showToast('Select a product and enter a valid quantity.', 'warning');
+              return;
+            }
+            const desc = note ? `${p.name} - ${note}` : p.name;
+            state.draft.lines.push({
+              id: uid('line'),
+              originalDescription: desc,
+              qty,
+              matchedProductId: p.id,
+              unitPrice: p.price,
+              category: p.category,
+              status: 'CONFIRMED',
+              flagReason: '',
+              candidates: [p.id],
+              isDuplicate: false,
+              duplicateResolved: true
+            });
+            closeModal();
+            renderAll();
+          });
+        });
+
+        // Preview & Finalise buttons
+        document.getElementById('btn-preview-invoice').addEventListener('click', () => {
+          const invObj = buildCurrentInvoiceObject();
+          if (invObj) openInvoicePreviewModal(invObj, false);
+        });
+
+        document.getElementById('btn-finalise-invoice').addEventListener('click', () => {
+          const invObj = buildCurrentInvoiceObject();
+          if (invObj) openInvoicePreviewModal(invObj, false);
+        });
+
+        // Group List uploads & buttons
+        const grpFileInput = document.getElementById('group-file-input');
+        grpFileInput.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const grpOcr = document.getElementById('group-ocr-status');
+          handleFileUpload(file, (text) => {
+            document.getElementById('group-paste-input').value = text;
+            runGroupingOnText(text);
+          }, {
+            onProgress: (pct, status, label) => {
+              if (status === 'running') {
+                grpOcr.classList.remove('hidden');
+                grpOcr.textContent = `${label || 'Reading photo...'} (${pct}%)`;
+              } else {
+                grpOcr.classList.add('hidden');
+              }
+            }
+          });
+          grpFileInput.value = '';
+        });
+
+        document.getElementById('btn-run-grouping').addEventListener('click', () => {
+          const txt = document.getElementById('group-paste-input').value.trim();
+          if (!txt) {
+            showToast('Upload or paste a product list first.', 'warning');
+            return;
+          }
+          runGroupingOnText(txt);
+        });
+
+        document.getElementById('btn-load-sample-group').addEventListener('click', () => {
+          const sample = [
+            '8 x Single Flavour Twirls 21 - Granadilla',
+            '4 x Flutes 10 - White Chocolate',
+            '6 x Single Flavour Twirls 21 - Turkish Delight',
+            '5 x Hazelnut',
+            '3 x Premium Single 18 - Lotus Crumble',
+            '4 x Fruit Pops 12',
+            '2 x Kulfi (14)',
+            '3 x Single Flavour Choc 15 - Ferrero'
+          ].join('\n');
+          document.getElementById('group-paste-input').value = sample;
+          runGroupingOnText(sample);
+          showToast('Sample list processed — confirm where "Hazelnut" belongs.', 'info');
+        });
+
+        document.getElementById('btn-clear-group').addEventListener('click', () => {
+          state.groupSession.items = [];
+          document.getElementById('group-paste-input').value = '';
+          renderAll();
+        });
+
+        document.getElementById('btn-copy-grouped').addEventListener('click', () => {
+          const text = buildGroupedPlainText();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showToast('Organised list copied to clipboard.', 'success')).catch(() => fallbackCopy(text));
+          } else {
+            fallbackCopy(text);
+          }
+        });
+
+        document.getElementById('btn-download-grouped-csv').addEventListener('click', () => {
+          const rows = [['Category', 'Product Description', 'Quantity']];
+          state.groupSession.items
+            .filter(i => i.status === 'CONFIRMED')
+            .sort((a, b) => a.category.localeCompare(b.category))
+            .forEach(i => rows.push([i.category, i.rawDesc, i.qty !== null ? i.qty : '']));
+          const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+          triggerDownload('Grouped_Product_List.csv', csv, 'text/csv;charset=utf-8');
+        });
+
+        document.getElementById('btn-send-grouped-to-invoice').addEventListener('click', () => {
+          const pending = state.groupSession.items.filter(i => i.status !== 'CONFIRMED');
+          if (pending.length > 0) {
+            showToast(`Confirm the ${pending.length} pending category item(s) first.`, 'warning');
+            return;
+          }
+          const linesText = state.groupSession.items
+            .map(i => `${i.qty !== null ? i.qty : '?'} x ${i.rawDesc}`)
+            .join('\n');
+          document.getElementById('invoice-paste-input').value = linesText;
+          processPackingListText(linesText);
+          switchTab('new-invoice');
+          showToast('Grouped list transferred to New Invoice.', 'success');
+        });
+
+        // Price list filters & add button
+        document.getElementById('price-search-input').addEventListener('input', () => { renderPriceList(); refreshIcons(); });
+        document.getElementById('price-category-filter').addEventListener('change', () => { renderPriceList(); refreshIcons(); });
+        document.getElementById('price-status-filter').addEventListener('change', () => { renderPriceList(); refreshIcons(); });
+        document.getElementById('btn-open-add-product').addEventListener('click', () => openProductModal(null));
+
+        // History filters & backup
+        document.getElementById('history-search-input').addEventListener('input', () => { renderHistory(); refreshIcons(); });
+        document.getElementById('history-month-filter').addEventListener('change', () => { renderHistory(); refreshIcons(); });
+
+        document.getElementById('btn-export-backup').addEventListener('click', () => {
+          const payload = JSON.stringify({
+            exportedAt: new Date().toISOString(),
+            products: state.products,
+            learnedMatches: state.learnedMatches,
+            learnedCategories: state.learnedCategories,
+            invoices: state.invoices
+          }, null, 2);
+          triggerDownload(`Durban_Dispatch_Backup_${getTodayISO()}.json`, payload, 'application/json');
+        });
+
+        document.getElementById('backup-import-input').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const data = JSON.parse(ev.target.result);
+              if (Array.isArray(data.products)) state.products = data.products;
+              if (data.learnedMatches) state.learnedMatches = data.learnedMatches;
+              if (data.learnedCategories) state.learnedCategories = data.learnedCategories;
+              if (Array.isArray(data.invoices)) state.invoices = data.invoices;
+              saveState();
+              renderAll();
+              showToast('Backup restored successfully.', 'success');
+            } catch (err) {
+              showToast('Invalid backup JSON file.', 'error');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        // Delegated Clicks across dynamic views
+        document.getElementById('app-shell').addEventListener('click', (e) => {
+          const jumpBtn = e.target.closest('[data-jump-tab]');
+          if (jumpBtn) {
+            switchTab(jumpBtn.dataset.jumpTab);
+            return;
+          }
+
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+
+          const action = btn.dataset.action;
+
+          if (action === 'remove-line') {
+            const id = btn.dataset.lineId;
+            state.draft.lines = state.draft.lines.filter(l => l.id !== id);
+            detectDuplicatesInDraft(state.draft.lines);
+            renderAll();
+          } else if (action === 'merge-dup') {
+            const target = state.draft.lines.find(l => l.id === btn.dataset.lineId);
+            if (!target) return;
+            const norm = normalizeText(target.originalDescription);
+            const matches = state.draft.lines.filter(l => normalizeText(l.originalDescription) === norm);
+            const totalQty = matches.reduce((s, m) => s + (Number(m.qty) || 0), 0);
+            target.qty = totalQty;
+            target.isDuplicate = false;
+            target.duplicateResolved = true;
+            state.draft.lines = state.draft.lines.filter(l => l.id === target.id || normalizeText(l.originalDescription) !== norm);
+            detectDuplicatesInDraft(state.draft.lines);
+            renderAll();
+            showToast(`Merged duplicate entries into Qty ${totalQty}.`, 'success');
+          } else if (action === 'keep-dup') {
+            const target = state.draft.lines.find(l => l.id === btn.dataset.lineId);
+            if (!target) return;
+            const norm = normalizeText(target.originalDescription);
+            state.draft.lines.forEach(l => {
+              if (normalizeText(l.originalDescription) === norm) {
+                l.isDuplicate = false;
+                l.duplicateResolved = true;
+              }
+            });
+            renderAll();
+          } else if (action === 'confirm-qty') {
+            const id = btn.dataset.lineId;
+            const inp = document.querySelector(`[data-qty-input="${id}"]`);
+            const val = parseFloat(inp ? inp.value : '');
+            if (isNaN(val) || val <= 0) {
+              showToast('Please enter a positive number for quantity.', 'warning');
+              return;
+            }
+            const line = state.draft.lines.find(l => l.id === id);
+            if (line) {
+              line.qty = val;
+              const matchRes = matchDescriptionToProduct(line.originalDescription);
+              if (matchRes.matchType === 'EXACT' && matchRes.product) {
+                line.matchedProductId = matchRes.product.id;
+                line.unitPrice = matchRes.product.price;
+                line.category = matchRes.product.category;
+                line.status = 'CONFIRMED';
+              } else {
+                line.status = matchRes.matchType === 'NEAR_MATCH' ? 'NEAR_MATCH' : 'MISSING_PRICE';
+                line.flagReason = matchRes.reason;
+                line.candidates = matchRes.candidates.map(c => c.id);
+              }
+              renderAll();
+            }
+          } else if (action === 'pick-candidate' || action === 'apply-match') {
+            const id = btn.dataset.lineId;
+            const prodId = action === 'pick-candidate'
+              ? btn.dataset.prodId
+              : (document.querySelector(`[data-match-select="${id}"]`) || {}).value;
+            if (!prodId) {
+              showToast('Please select a product from the list.', 'warning');
+              return;
+            }
+            const prod = getProductById(prodId);
+            if (!prod) return;
+            if (prod.price === null) {
+              openProductModal(prod, (updatedProd) => applyMatchToLine(id, updatedProd));
+              return;
+            }
+            applyMatchToLine(id, prod);
+          } else if (action === 'add-new-price-for-line') {
+            const id = btn.dataset.lineId;
+            const line = state.draft.lines.find(l => l.id === id);
+            const existingUnpriced = line && line.matchedProductId ? getProductById(line.matchedProductId) : null;
+            if (existingUnpriced && existingUnpriced.price === null) {
+              openProductModal(existingUnpriced, (savedProd) => applyMatchToLine(id, savedProd));
+            } else {
+              openProductModal(null, (savedProd) => applyMatchToLine(id, savedProd));
+              if (line) {
+                const nameInp = document.getElementById('pf-name');
+                if (nameInp) nameInp.value = line.originalDescription;
+              }
+            }
+          } else if (action === 'assign-group-cat' || action === 'apply-group-cat') {
+            const itemId = btn.dataset.itemId;
+            const cat = action === 'assign-group-cat'
+              ? btn.dataset.cat
+              : (document.querySelector(`[data-group-cat-select="${itemId}"]`) || {}).value;
+            if (!cat) {
+              showToast('Please select a category.', 'warning');
+              return;
+            }
+            const item = state.groupSession.items.find(i => i.id === itemId);
+            if (!item) return;
+            item.category = cat;
+            item.status = 'CONFIRMED';
+
+            const remChk = document.querySelector(`[data-remember-cat="${itemId}"]`);
+            if (!remChk || remChk.checked) {
+              state.learnedCategories[normalizeText(item.rawDesc)] = cat;
+              saveState();
+            }
+            renderAll();
+            showToast(`Assigned "${item.rawDesc}" to ${cat}.`, 'success');
+          } else if (action === 'edit-product') {
+            const prod = getProductById(btn.dataset.prodId);
+            if (prod) openProductModal(prod);
+          } else if (action === 'delete-match-rule') {
+            delete state.learnedMatches[btn.dataset.key];
+            saveState();
+            renderAll();
+          } else if (action === 'delete-cat-rule') {
+            delete state.learnedCategories[btn.dataset.key];
+            saveState();
+            renderAll();
+          } else if (action === 'view-history-invoice') {
+            const inv = state.invoices.find(i => i.id === btn.dataset.invId);
+            if (inv) openInvoicePreviewModal(inv, true);
+          } else if (action === 'print-history-invoice') {
+            const inv = state.invoices.find(i => i.id === btn.dataset.invId);
+            if (inv) printInvoiceObject(inv);
+          } else if (action === 'download-history-invoice') {
+            const inv = state.invoices.find(i => i.id === btn.dataset.invId);
+            if (inv) downloadInvoiceHtml(inv);
+          }
+        });
+
+        // Delegated inline quantity edit
+        document.getElementById('app-shell').addEventListener('change', (e) => {
+          const qtyInp = e.target.closest('[data-inline-qty]');
+          if (!qtyInp) return;
+          const id = qtyInp.dataset.inlineQty;
+          const line = state.draft.lines.find(l => l.id === id);
+          if (!line) return;
+          const val = parseFloat(qtyInp.value);
+          if (isNaN(val) || val <= 0) {
+            line.qty = null;
+            line.status = 'UNCLEAR_QTY';
+            line.flagReason = 'Quantity must be a positive number';
+          } else {
+            line.qty = val;
+            if (line.status === 'UNCLEAR_QTY') {
+              const res = matchDescriptionToProduct(line.originalDescription);
+              if (res.matchType === 'EXACT' && res.product) {
+                line.matchedProductId = res.product.id;
+                line.unitPrice = res.product.price;
+                line.category = res.product.category;
+                line.status = 'CONFIRMED';
+              } else {
+                line.status = res.matchType === 'NEAR_MATCH' ? 'NEAR_MATCH' : 'MISSING_PRICE';
+              }
+            }
+          }
+          renderAll();
+        });
+      }
+
+      function applyMatchToLine(lineId, prod) {
+        const line = state.draft.lines.find(l => l.id === lineId);
+        if (!line) return;
+
+        const applyAllPanChk = document.querySelector(`[data-apply-all-pan3kg="${lineId}"]`);
+        const shouldBulkPan3kg = line.isPan3kgChoice && applyAllPanChk && applyAllPanChk.checked;
+
+        const targets = shouldBulkPan3kg
+          ? state.draft.lines.filter(l => l.isPan3kgChoice && l.status === 'NEAR_MATCH')
+          : [line];
+
+        targets.forEach(t => {
+          t.matchedProductId = prod.id;
+          t.unitPrice = prod.price;
+          t.category = prod.category;
+          t.status = (t.qty !== null && Number(t.qty) > 0) ? 'CONFIRMED' : 'UNCLEAR_QTY';
+          t.flagReason = '';
+          t.isPan3kgChoice = false;
+        });
+
+        const remChk = document.querySelector(`[data-remember-match="${lineId}"]`);
+        if (!remChk || remChk.checked) {
+          state.learnedMatches[normalizeText(line.originalDescription)] = prod.id;
+          state.learnedCategories[normalizeText(line.originalDescription)] = prod.category;
+          saveState();
+        }
+        renderAll();
+        const msg = targets.length > 1
+          ? `Confirmed ${targets.length} Pans 3kg flavours → ${prod.name} (${fmtR(prod.price)}).`
+          : `Confirmed "${line.originalDescription}" → ${prod.name} (${fmtR(prod.price)}).`;
+        showToast(msg, 'success');
+      }
+
+      function processPackingListText(text) {
+        const { items, detectedDate } = parseRawPackingList(text);
+        if (items.length === 0) {
+          showToast('No product lines could be read from the input.', 'warning');
+          return;
+        }
+        if (detectedDate) {
+          state.draft.dispatchDate = detectedDate;
+        }
+        state.draft.rawText = text;
+        state.draft.lines = buildDraftLinesFromParsed(items);
+        renderAll();
+      }
+
+      function runGroupingOnText(text) {
+        const { items } = parseRawPackingList(text);
+        if (items.length === 0) {
+          showToast('No product lines found to group.', 'warning');
+          return;
+        }
+        state.groupSession.rawText = text;
+        state.groupSession.items = items.map(it => {
+          const sec = it.sectionContext || null;
+          const displayDesc = sec ? `${sec.label} - ${it.description}` : it.description;
+          const cls = classifyItemForGrouping(it.description, sec);
+          return {
+            id: uid('grp'),
+            rawDesc: displayDesc,
+            qty: it.qty,
+            status: cls.status,
+            category: cls.category,
+            candidates: cls.candidates,
+            matchedProductId: cls.matchedProductId,
+            reason: cls.reason
+          };
+        });
+        renderAll();
+      }
+
+      function buildGroupedPlainText() {
+        const grouped = {};
+        state.groupSession.items
+          .filter(i => i.status === 'CONFIRMED')
+          .forEach(i => {
+            if (!grouped[i.category]) grouped[i.category] = [];
+            grouped[i.category].push(i);
+          });
+
+        return Object.keys(grouped).map(cat => {
+          const rows = grouped[cat];
+          const sub = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+          const lines = rows.map(r => `- ${r.rawDesc}: ${r.qty !== null ? r.qty : '?'}`);
+          return `${cat} (Subtotal: ${sub})\n${lines.join('\n')}`;
+        }).join('\n\n');
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Organised list copied to clipboard.', 'success');
+        } catch (err) {
+          showToast('Could not copy automatically.', 'warning');
+        }
+        ta.remove();
+      }
+
+      // =========================================================================
+      // 14. INITIALIZE
+      // =========================================================================
+      loadState();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
