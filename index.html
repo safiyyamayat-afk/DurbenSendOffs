@@ -237,7 +237,7 @@
 
             <!-- Dropzone (supports photos of packing lists + spreadsheets/text) -->
             <label id="invoice-dropzone" for="invoice-file-input" class="block border-2 border-dashed border-slate-300 rounded-xl p-4 text-center cursor-pointer hover:border-teal-500 hover:bg-teal-50/30 transition">
-              <input id="invoice-file-input" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.csv,.txt,.tsv,.xlsx,.xls" class="hidden" />
+              <input id="invoice-file-input" type="file" multiple accept="image/*,.jpg,.jpeg,.png,.webp,.csv,.txt,.tsv,.xlsx,.xls" class="hidden" />
               <div class="w-10 h-10 rounded-full bg-teal-50 text-teal-700 mx-auto flex items-center justify-center mb-2">
                 <i data-lucide="camera" class="w-5 h-5"></i>
               </div>
@@ -260,20 +260,17 @@
               </div>
             </div>
 
-            <!-- Uploaded Photo Preview Card -->
+            <!-- Uploaded Photo Preview Gallery (supports 1 or multiple packing list pics) -->
             <div id="invoice-photo-preview-card" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
               <div class="flex items-center justify-between text-xs">
                 <span class="font-medium text-slate-700 flex items-center gap-1.5">
-                  <i data-lucide="image" class="w-3.5 h-3.5 text-teal-700"></i>
-                  Uploaded Packing List Photo
+                  <i data-lucide="images" class="w-3.5 h-3.5 text-teal-700"></i>
+                  <span id="invoice-photo-count-label">Uploaded Packing List Photo</span>
                 </span>
-                <div class="flex items-center gap-2">
-                  <button id="btn-zoom-invoice-photo" type="button" class="text-teal-700 hover:underline font-medium">Enlarge</button>
-                  <button id="btn-remove-invoice-photo" type="button" class="text-slate-500 hover:text-rose-600">Remove</button>
-                </div>
+                <button id="btn-remove-invoice-photo" type="button" class="text-slate-500 hover:text-rose-600">Clear Photos</button>
               </div>
-              <img id="invoice-photo-img" src="" alt="Uploaded packing list" class="max-h-44 w-full object-contain rounded-lg border border-slate-200 bg-white cursor-pointer" />
-              <p class="text-[11px] text-slate-500">Check the extracted text below against your photo — edit any line before processing if needed.</p>
+              <div id="invoice-photo-gallery" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+              <p class="text-[11px] text-slate-500">Click any photo to enlarge and check against the extracted text below.</p>
             </div>
 
             <!-- Paste / Extracted Text Area -->
@@ -385,7 +382,7 @@
             <!-- Input Column -->
             <div class="lg:col-span-5 space-y-4">
               <label id="group-dropzone" for="group-file-input" class="block border-2 border-dashed border-slate-300 rounded-xl p-5 text-center cursor-pointer hover:border-teal-500 hover:bg-teal-50/30 transition">
-                <input id="group-file-input" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.csv,.txt,.tsv,.xlsx,.xls" class="hidden" />
+                <input id="group-file-input" type="file" multiple accept="image/*,.jpg,.jpeg,.png,.webp,.csv,.txt,.tsv,.xlsx,.xls" class="hidden" />
                 <div class="w-10 h-10 rounded-full bg-teal-50 text-teal-700 mx-auto flex items-center justify-center mb-2">
                   <i data-lucide="camera" class="w-5 h-5"></i>
                 </div>
@@ -394,6 +391,16 @@
               </label>
               <div id="group-ocr-status" class="hidden rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs text-teal-900 font-medium">
                 Reading text from photo...
+              </div>
+              <div id="group-photo-preview-card" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-medium text-slate-700 flex items-center gap-1.5">
+                    <i data-lucide="images" class="w-3.5 h-3.5 text-teal-700"></i>
+                    <span id="group-photo-count-label">Uploaded Photos</span>
+                  </span>
+                  <button id="btn-remove-group-photos" type="button" class="text-slate-500 hover:text-rose-600">Clear Photos</button>
+                </div>
+                <div id="group-photo-gallery" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
               </div>
 
               <div>
@@ -411,7 +418,7 @@
             <div class="lg:col-span-7 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 class="text-sm font-semibold text-slate-900">Organised Categories</h3>
+                  <h3 class="text-sm font-semibold text-slate-900">Organised Packing List</h3>
                   <p id="group-status-text" class="text-xs text-slate-500">No list processed yet.</p>
                 </div>
                 <div id="group-export-actions" class="hidden flex flex-wrap items-center gap-2">
@@ -425,6 +432,18 @@
                     <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5"></i>Send to New Invoice
                   </button>
                 </div>
+              </div>
+
+              <!-- 2-Option View Switcher: Option 1 (Per Box Packed) vs Option 2 (Full Summary per Range) -->
+              <div id="group-view-switcher" class="hidden bg-slate-100 p-1 rounded-xl grid grid-cols-2 gap-1">
+                <button id="btn-view-per-box" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-teal-800 shadow-xs">
+                  <i data-lucide="package" class="w-3.5 h-3.5"></i>
+                  <span>Option 1: Per Box Packed</span>
+                </button>
+                <button id="btn-view-per-range" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
+                  <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+                  <span>Option 2: Full Summary per Range</span>
+                </button>
               </div>
 
               <!-- Ambiguous Category Prompts -->
@@ -605,26 +624,29 @@
       // =========================================================================
       // 1. GROUNDED MASTER PRODUCT & PRICE DATABASE (Last Column / User Supplied)
       // =========================================================================
-      const STORAGE_KEY = 'durban_dispatch_invoicing_v2';
-      const LEGACY_STORAGE_KEY = 'durban_dispatch_invoicing_v1';
+      const STORAGE_KEY = 'durban_dispatch_invoicing_v5';
+      const LEGACY_STORAGE_KEY = 'durban_dispatch_invoicing_v4';
 
       const CATEGORIES = [
-        'Single Twirls (21)',
-        'Assorted Twirls (21)',
-        'Twirls (12)',
-        'Single Premium (18)',
-        'Assorted Premium (18)',
-        'Premium (10)',
-        'Single Flavour Choc (15)',
-        'Assorted Choc (15)',
+        'Single Flavour Twirls 21',
+        'Assorted Twirls 21',
+        'Single Flavour Twirls 12',
+        'Assorted Twirls 12',
+        'Premium Single 18',
+        'Premium Assorted 18',
+        'Premium Single 10',
+        'Premium Assorted 10',
+        'Choc Single 15',
+        'Choc Assorted 15',
         'Choc & Specialty Bars',
-        'Fruit Pops (12)',
+        'Fruit Pops 12',
         'Bites (20)',
-        'Flutes (10)',
+        'Flutes 10',
         'Pans 2.5kg',
         'Pans 3kg',
         'Gallery Box (33)',
-        'Sorbet (12)',
+        'Sorbet 12 Twirls',
+        'Assorted Sorbet 12 Twirls',
         'Kulfi (14)',
         'Bonbons',
         'Tubs & Soft Serve',
@@ -654,31 +676,31 @@
 
       const INITIAL_PRODUCTS = [
         // Twirls
-        { id: 'p_sf_twirls_21', name: 'Single Flavour Twirls 21', category: 'Single Twirls (21)', price: 173.91, flavours: TWIRLS_FLAVOURS, aliases: ['single twirls 21', 'single twirls (21)', 'single flavour twirls (21)'] },
-        { id: 'p_as_twirls_21', name: 'Assorted Twirls 21', category: 'Assorted Twirls (21)', price: 187.83, flavours: TWIRLS_FLAVOURS, note: 'Mix of any 3 flavours', aliases: ['assorted twirls (21)'] },
-        { id: 'p_sf_twirls_12', name: 'Single Flavour Twirls 12', category: 'Twirls (12)', price: 139.13, flavours: TWIRLS_FLAVOURS, aliases: ['single twirls 12', 'single twirls (12)'] },
-        { id: 'p_as_twirls_12', name: 'Assorted Twirls 12', category: 'Twirls (12)', price: 156.52, flavours: TWIRLS_FLAVOURS, aliases: ['assorted twirls (12)'] },
+        { id: 'p_sf_twirls_21', name: 'Single Flavour Twirls 21', category: 'Single Flavour Twirls 21', price: 173.91, flavours: TWIRLS_FLAVOURS, aliases: ['single twirls 21', 'single twirls (21)', 'single flavour twirls (21)'] },
+        { id: 'p_as_twirls_21', name: 'Assorted Twirls 21', category: 'Assorted Twirls 21', price: 187.83, flavours: TWIRLS_FLAVOURS, note: 'Mix of any 3 flavours (incl. CPH)', aliases: ['assorted twirls (21)', 'cph', 'cph mix', 'cph twirls', 'cph twirls 21', 'assorted twirl 21', 'assorted twirl (21)'] },
+        { id: 'p_sf_twirls_12', name: 'Single Flavour Twirls 12', category: 'Single Flavour Twirls 12', price: 139.13, flavours: TWIRLS_FLAVOURS, aliases: ['single twirls 12', 'single twirls (12)'] },
+        { id: 'p_as_twirls_12', name: 'Assorted Twirls 12', category: 'Assorted Twirls 12', price: 156.52, flavours: TWIRLS_FLAVOURS, aliases: ['assorted twirls (12)'] },
 
         // Premium
-        { id: 'p_prem_s_18', name: 'Premium Single 18', category: 'Single Premium (18)', price: 226.09, flavours: PREMIUM_FLAVOURS, aliases: ['single premium 18', 'single premium (18)', 'premium single (18)'] },
-        { id: 'p_prem_a_18', name: 'Premium Assorted 18', category: 'Assorted Premium (18)', price: 246.96, flavours: PREMIUM_FLAVOURS, note: 'Mix of any 3 flavours', aliases: ['assorted premium 18', 'assorted premium (18)', 'premium assorted (18)'] },
-        { id: 'p_prem_s_10', name: 'Premium Single 10', category: 'Premium (10)', price: 160.00, flavours: PREMIUM_FLAVOURS, aliases: ['single premium 10', 'single premium (10)'] },
-        { id: 'p_prem_a_10', name: 'Premium Assorted 10', category: 'Premium (10)', price: 173.91, flavours: PREMIUM_FLAVOURS, aliases: ['assorted premium 10', 'assorted premium (10)'] },
+        { id: 'p_prem_s_18', name: 'Premium Single 18', category: 'Premium Single 18', price: 226.09, flavours: PREMIUM_FLAVOURS, aliases: ['single premium 18', 'single premium (18)', 'premium single (18)'] },
+        { id: 'p_prem_a_18', name: 'Premium Assorted 18', category: 'Premium Assorted 18', price: 246.96, flavours: PREMIUM_FLAVOURS, note: 'Mix of any 3 flavours (incl. Fun Box / Assorted Paddles 18)', aliases: ['assorted premium 18', 'assorted premium (18)', 'premium assorted (18)', 'fun box', 'funbox', 'fun box 18', 'assorted paddles 18', 'assorted paddles (18)', 'paddles 18'] },
+        { id: 'p_prem_s_10', name: 'Premium Single 10', category: 'Premium Single 10', price: 160.00, flavours: PREMIUM_FLAVOURS, aliases: ['single premium 10', 'single premium (10)'] },
+        { id: 'p_prem_a_10', name: 'Premium Assorted 10', category: 'Premium Assorted 10', price: 173.91, flavours: PREMIUM_FLAVOURS, aliases: ['assorted premium 10', 'assorted premium (10)'] },
 
         // Choc
-        { id: 'p_choc_s_15', name: 'Choc Single 15', category: 'Single Flavour Choc (15)', price: 226.09, flavours: CHOC_FLAVOURS, aliases: ['single flavour choc 15', 'single flavour choc (15)', 'single choc 15'] },
-        { id: 'p_choc_a_15', name: 'Choc Assorted 15', category: 'Assorted Choc (15)', price: 250.43, flavours: CHOC_FLAVOURS, aliases: ['assorted choc 15', 'assorted choc (15)'] },
+        { id: 'p_choc_s_15', name: 'Choc Single 15', category: 'Choc Single 15', price: 226.09, flavours: CHOC_FLAVOURS, aliases: ['single flavour choc 15', 'single flavour choc (15)', 'single choc 15'] },
+        { id: 'p_choc_a_15', name: 'Choc Assorted 15', category: 'Choc Assorted 15', price: 250.43, flavours: CHOC_FLAVOURS, aliases: ['assorted choc 15', 'assorted choc (15)'] },
         { id: 'p_bounty_18', name: 'Bounty 18', category: 'Choc & Specialty Bars', price: 229.57, flavours: [], aliases: ['bounty (18)'] },
         { id: 'p_dubai_20', name: 'Dubai Choc 20', category: 'Choc & Specialty Bars', price: 260.87, flavours: [], aliases: ['dubai choc (20)'] },
         { id: 'p_kinder_20', name: 'Kinder 20', category: 'Choc & Specialty Bars', price: 250.43, flavours: [], aliases: ['kinder (20)'] },
 
         // Fruit Pops, Bites, Flutes, Gallery Box, Sorbet, Kulfi
-        { id: 'p_fruit_pops_12', name: 'Fruit Pops 12', category: 'Fruit Pops (12)', price: 121.74, flavours: [], aliases: ['fruit pops (12)', 'fruit pops'] },
+        { id: 'p_fruit_pops_12', name: 'Fruit Pops 12', category: 'Fruit Pops 12', price: 121.74, flavours: [], aliases: ['fruit pops (12)', 'fruit pops'] },
         { id: 'p_bites_20', name: 'Bites (20)', category: 'Bites (20)', price: 128.50, flavours: [], aliases: ['bites 20', 'bites'] },
-        { id: 'p_flutes_10', name: 'Flutes 10', category: 'Flutes (10)', price: 160.00, flavours: FLUTES_FLAVOURS, aliases: ['flutes (10)', 'flutes'] },
+        { id: 'p_flutes_10', name: 'Flutes 10', category: 'Flutes 10', price: 160.00, flavours: FLUTES_FLAVOURS, aliases: ['flutes (10)', 'flutes'] },
         { id: 'p_gallery_33', name: 'Gallery Box (33)', category: 'Gallery Box (33)', price: 407.00, flavours: [], aliases: ['gallery box 33', 'gallery box'] },
-        { id: 'p_sorbet_12', name: 'Sorbet 12 Twirls', category: 'Sorbet (12)', price: 153.04, flavours: [], aliases: ['sorbet 12', 'sorbet (12)'] },
-        { id: 'p_as_sorbet_12', name: 'Assorted Sorbet 12 Twirls', category: 'Sorbet (12)', price: 160.00, flavours: [], aliases: ['assorted sorbet 12', 'assorted sorbet (12)'] },
+        { id: 'p_sorbet_12', name: 'Sorbet 12 Twirls', category: 'Sorbet 12 Twirls', price: 153.04, flavours: [], aliases: ['sorbet 12', 'sorbet (12)'] },
+        { id: 'p_as_sorbet_12', name: 'Assorted Sorbet 12 Twirls', category: 'Assorted Sorbet 12 Twirls', price: 160.00, flavours: [], aliases: ['assorted sorbet', 'assorted sorbet 12', 'assorted sorbet (12)', 'assorted sorbet twirls 12', 'assorted sorbet twirls (12)'] },
         { id: 'p_kulfi_14', name: 'Kulfi (14)', category: 'Kulfi (14)', price: 261.00, flavours: [], aliases: ['kulfi 14', 'kulfi'] },
 
         // Bonbons
@@ -730,12 +752,14 @@
           groupOnInvoice: true,
           rawText: '',
           sourceFileName: '',
-          photoDataUrl: '',
+          photos: [], // [{ name, dataUrl }]
           lines: []
         },
         groupSession: {
           rawText: '',
-          items: [] // { id, rawDesc, qty, status: 'CONFIRMED'|'NEEDS_CATEGORY', category, candidates, matchedProductId }
+          viewMode: 'per-range', // 'per-box' | 'per-range'
+          photos: [],
+          items: [] // { id, rawDesc, expandedDesc, qty, boxLabel, status, category, candidates, matchedProductId }
         }
       };
 
@@ -759,8 +783,9 @@
               if (def) {
                 const mergedAliases = Array.from(new Set([...(p.aliases || []), ...(def.aliases || [])]));
                 p.aliases = mergedAliases;
-                if (migratedFromLegacy && p.id === 'p_tubs_2l') {
-                  p.price = 278.00;
+                if (migratedFromLegacy) {
+                  p.category = def.category;
+                  if (p.id === 'p_tubs_2l') p.price = 278.00;
                 }
               }
             });
@@ -955,6 +980,32 @@
         return '';
       }
 
+      // Expands the user's handwritten/typing shorthand cleanly for matching & grouping
+      function expandUserShorthand(text) {
+        let s = String(text || '');
+        const rules = [
+          [/\bm\s*&\s*cream\b/gi, 'Mango & Cream'],
+          [/\bm\s+and\s+cream\b/gi, 'Mango & Cream'],
+          [/\bt\.?\s*almond\b/gi, 'Toasted Almond'],
+          [/\bc\.?\s*candy\b/gi, 'Cotton Candy'],
+          [/\bb\.?\s*choc(?:olate)?\b/gi, 'Belgian Chocolate'],
+          [/\bb\.?\s*gum\b/gi, 'Bubblegum'],
+          [/\blotus\b(?!\s*crumble)/gi, 'Lotus Crumble']
+        ];
+        rules.forEach(([re, rep]) => { s = s.replace(re, rep); });
+        return s;
+      }
+
+      // Recognises pallet packing markers like "Box 1", "Box 2:", "Pallet 1 Box 3" — NOT billable products!
+      function detectBoxHeader(line) {
+        const cleaned = String(line || '').replace(/^[-•*#]+\s*/, '').replace(/:\s*$/, '').trim();
+        const m = cleaned.match(/^(?:pallet\s*\d+\s*[-–—]?\s*)?(box\s*#?\s*\d+[a-z]?)$/i);
+        if (m) {
+          return m[1].replace(/\s+/g, ' ').replace(/^box/i, 'Box');
+        }
+        return null;
+      }
+
       // Recognises natural section/product headers written before flavour lists
       function detectSectionHeader(line) {
         const cleaned = String(line || '').replace(/^[-•*]+\s*/, '').replace(/:\s*$/, '').trim();
@@ -971,35 +1022,37 @@
           return null;
         }
 
-        // Pan headers (highest priority — flavours listed under these belong to the pan!)
-        if (/^(?:pans?\s*2\s*5\s*kg|2\s*5\s*kg\s*pans?|naeema\s*2\s*5\s*kg|pans?\s*2\s*5\s*kg\s*any\s*flavour.*)$/i.test(norm)) {
-          return { label: 'Pans 2.5kg', productId: 'p_naeema_25', category: 'Pans 2.5kg', isPan: true, panTier: '2.5kg' };
+        // Pan headers (highest priority — anything under 3kg / 2.5kg / clear / silver refers to pans!)
+        if (/^(?:(?:clear|silver)\s+)?(?:pans?\s*)?(?:naeema\s*)?2\s*5\s*kg(?:\s*(?:pans?|clear|silver|any\s*flavour.*))*$/i.test(norm)) {
+          const suffix = /clear/i.test(norm) ? ' (Clear)' : (/silver/i.test(norm) ? ' (Silver)' : '');
+          return { label: 'Pans 2.5kg' + suffix, productId: 'p_naeema_25', category: 'Pans 2.5kg', isPan: true, panTier: '2.5kg' };
         }
-        if (/^(?:scoops?\s*3\s*kg(?:\s*pans?)?|3\s*kg\s*scoops?(?:\s*pans?)?)$/i.test(norm)) {
+        if (/^(?:(?:clear|silver)\s+)?(?:scoops?\s*3\s*kg(?:\s*(?:pans?|clear|silver))?|3\s*kg\s*(?:clear\s+|silver\s+)?scoops?(?:\s*pans?)?)$/i.test(norm)) {
           return { label: 'Scoops 3kg', productId: 'p_scoops_3kg', category: 'Pans 3kg', isPan: true, panTier: 'scoops3kg' };
         }
-        if (/^(?:premium\s*3\s*kg(?:\s*pans?)?|3\s*kg\s*premium(?:\s*pans?)?)$/i.test(norm)) {
+        if (/^(?:(?:clear|silver)\s+)?(?:premium\s*3\s*kg(?:\s*(?:pans?|clear|silver))?|3\s*kg\s*(?:clear\s+|silver\s+)?premium(?:\s*pans?)?)$/i.test(norm)) {
           return { label: 'Premium 3kg', productId: 'p_premium_3kg', category: 'Pans 3kg', isPan: true, panTier: 'premium3kg' };
         }
-        if (/^(?:pans?\s*3\s*kg|3\s*kg\s*pans?|pans?\s*3\s*kg\s*can\s*be\s*any\s*flavour.*)$/i.test(norm)) {
-          return { label: 'Pans 3kg', productId: null, category: 'Pans 3kg', isPan: true, panTier: '3kg_choose' };
+        if (/^(?:(?:clear|silver)\s+)?(?:pans?\s*)?3\s*kg(?:\s*(?:pans?|clear|silver|can\s*be\s*any\s*flavour.*))*$/i.test(norm)) {
+          const suffix = /clear/i.test(norm) ? ' (Clear)' : (/silver/i.test(norm) ? ' (Silver)' : '');
+          return { label: 'Pans 3kg' + suffix, productId: null, category: 'Pans 3kg', isPan: true, panTier: '3kg_choose' };
         }
 
         // Other category/product headers
         const headerRules = [
-          { re: /^(?:single\s*(?:flavour\s*)?twirls(?:\s*21)?)$/i, label: 'Single Twirls (21)', productId: 'p_sf_twirls_21', category: 'Single Twirls (21)' },
-          { re: /^(?:assorted\s*twirls(?:\s*21)?)$/i, label: 'Assorted Twirls (21)', productId: 'p_as_twirls_21', category: 'Assorted Twirls (21)' },
-          { re: /^(?:single\s*(?:flavour\s*)?twirls\s*12)$/i, label: 'Single Twirls (12)', productId: 'p_sf_twirls_12', category: 'Twirls (12)' },
-          { re: /^(?:assorted\s*twirls\s*12)$/i, label: 'Assorted Twirls (12)', productId: 'p_as_twirls_12', category: 'Twirls (12)' },
-          { re: /^(?:single\s*premium(?:\s*18)?|premium\s*single(?:\s*18)?)$/i, label: 'Single Premium (18)', productId: 'p_prem_s_18', category: 'Single Premium (18)' },
-          { re: /^(?:assorted\s*premium(?:\s*18)?|premium\s*assorted(?:\s*18)?)$/i, label: 'Assorted Premium (18)', productId: 'p_prem_a_18', category: 'Assorted Premium (18)' },
-          { re: /^(?:single\s*premium\s*10|premium\s*single\s*10)$/i, label: 'Premium Single (10)', productId: 'p_prem_s_10', category: 'Premium (10)' },
-          { re: /^(?:assorted\s*premium\s*10|premium\s*assorted\s*10)$/i, label: 'Premium Assorted (10)', productId: 'p_prem_a_10', category: 'Premium (10)' },
-          { re: /^(?:single\s*(?:flavour\s*)?choc(?:\s*15)?|choc\s*single(?:\s*15)?)$/i, label: 'Single Flavour Choc (15)', productId: 'p_choc_s_15', category: 'Single Flavour Choc (15)' },
-          { re: /^(?:assorted\s*choc(?:\s*15)?|choc\s*assorted(?:\s*15)?)$/i, label: 'Assorted Choc (15)', productId: 'p_choc_a_15', category: 'Assorted Choc (15)' },
-          { re: /^(?:flutes(?:\s*10)?)$/i, label: 'Flutes (10)', productId: 'p_flutes_10', category: 'Flutes (10)' },
-          { re: /^(?:sorbet(?:\s*12)?(?:\s*twirls)?)$/i, label: 'Sorbet (12)', productId: 'p_sorbet_12', category: 'Sorbet (12)' },
-          { re: /^(?:assorted\s*sorbet(?:\s*12)?(?:\s*twirls)?)$/i, label: 'Assorted Sorbet (12)', productId: 'p_as_sorbet_12', category: 'Sorbet (12)' },
+          { re: /^(?:single\s*(?:flavour\s*)?twirls(?:\s*21)?)$/i, label: 'Single Flavour Twirls 21', productId: 'p_sf_twirls_21', category: 'Single Flavour Twirls 21' },
+          { re: /^(?:assorted\s*twirls(?:\s*21)?)$/i, label: 'Assorted Twirls (21)', productId: 'p_as_twirls_21', category: 'Assorted Twirls 21' },
+          { re: /^(?:single\s*(?:flavour\s*)?twirls\s*12)$/i, label: 'Single Flavour Twirls 12', productId: 'p_sf_twirls_12', category: 'Single Flavour Twirls 12' },
+          { re: /^(?:assorted\s*twirls\s*12)$/i, label: 'Assorted Twirls 12', productId: 'p_as_twirls_12', category: 'Assorted Twirls 12' },
+          { re: /^(?:single\s*premium(?:\s*18)?|premium\s*single(?:\s*18)?)$/i, label: 'Single Premium (18)', productId: 'p_prem_s_18', category: 'Premium Single 18' },
+          { re: /^(?:assorted\s*premium(?:\s*18)?|premium\s*assorted(?:\s*18)?|assorted\s*paddles(?:\s*18)?)$/i, label: 'Premium Assorted 18', productId: 'p_prem_a_18', category: 'Premium Assorted 18' },
+          { re: /^(?:single\s*premium\s*10|premium\s*single\s*10)$/i, label: 'Premium Single 10', productId: 'p_prem_s_10', category: 'Premium Single 10' },
+          { re: /^(?:assorted\s*premium\s*10|premium\s*assorted\s*10)$/i, label: 'Premium Assorted 10', productId: 'p_prem_a_10', category: 'Premium Assorted 10' },
+          { re: /^(?:single\s*(?:flavour\s*)?choc(?:\s*15)?|choc\s*single(?:\s*15)?)$/i, label: 'Choc Single 15', productId: 'p_choc_s_15', category: 'Choc Single 15' },
+          { re: /^(?:assorted\s*choc(?:\s*15)?|choc\s*assorted(?:\s*15)?)$/i, label: 'Choc Assorted 15', productId: 'p_choc_a_15', category: 'Choc Assorted 15' },
+          { re: /^(?:flutes(?:\s*10)?)$/i, label: 'Flutes (10)', productId: 'p_flutes_10', category: 'Flutes 10' },
+          { re: /^(?:sorbet(?:\s*12)?(?:\s*twirls)?)$/i, label: 'Sorbet 12 Twirls', productId: 'p_sorbet_12', category: 'Sorbet 12 Twirls' },
+          { re: /^(?:assorted\s*sorbet(?:\s*12)?(?:\s*twirls)?)$/i, label: 'Assorted Sorbet 12 Twirls', productId: 'p_as_sorbet_12', category: 'Assorted Sorbet 12 Twirls' },
           { re: /^(?:bonbons)$/i, label: 'Bonbons', productId: null, category: 'Bonbons' }
         ];
 
@@ -1014,7 +1067,7 @@
         const norm = normalizeText(desc);
         if (!norm) return false;
         const standalonePatterns = [
-          /\b(bites|gallery\s*box|kulfi|fruit\s*pops?|dry\s*ice|xl\s*cooler|l\s*cooler|transport|tray\s*box|mini\s*cake|single\s*serving|soft\s*serve|taster|bounty|dubai\s*choc|kinder|bonbons?|flutes)\b/i,
+          /\b(bites|gallery\s*box|fun\s*box|funbox|cph|kulfi|fruit\s*pops?|dry\s*ice|xl\s*cooler|l\s*cooler|transport|tray\s*box|mini\s*cake|single\s*serving|soft\s*serve|taster|bounty|dubai\s*choc|kinder|bonbons?|flutes)\b/i,
           /\b(2\s*l(?:it(?:er|re)s?|t)?|5\s*l(?:it(?:er|re)s?|t)?|500\s*ml|125\s*ml)\s*tubs?\b/i,
           /\b(tubs?\s*(?:125\s*ml|500\s*ml|2\s*l|5\s*l))\b/i,
           /\b(single|assorted)\s+(?:flavour\s+)?(twirls|premium|choc|sorbet)\b/i,
@@ -1131,11 +1184,19 @@
         const parsed = [];
         let detectedDate = '';
         let currentSection = null;
+        let currentBox = null;
 
         for (let i = 0; i < lines.length; i++) {
           let rawLine = lines[i].trim();
           if (!rawLine) {
-            // Blank line resets section context so unrelated items below don't inherit previous section
+            currentSection = null;
+            continue;
+          }
+
+          // 0. Check for Pallet Box header ("Box 1", "Box 2", etc.) — packing reference only, NOT an item!
+          const boxHdr = detectBoxHeader(rawLine);
+          if (boxHdr) {
+            currentBox = boxHdr;
             currentSection = null;
             continue;
           }
@@ -1153,7 +1214,7 @@
           }
           if (isNoiseLine(rawLine)) continue;
 
-          // 3. Check if this line is a section/category header (e.g. "Single twirls (21)", "Pans 2.5kg", "Pans 3kg", "Flutes (10)")
+          // 3. Check if this line is a section/category header (e.g. "Single twirls (21)", "2.5kg clear", "3kg silver", "Pans 3kg", "Flutes (10)")
           const secHeader = detectSectionHeader(rawLine);
           if (secHeader) {
             currentSection = secHeader;
@@ -1166,18 +1227,28 @@
 
           const { description, qty, qtyUnclear } = parseLineQuantityAndDesc(stripped);
 
+          // Also handle inline "Box 1 - ..." prefix just in case
+          let cleanDesc = description;
+          const inlineBox = cleanDesc.match(/^(box\s*#?\s*\d+[a-z]?)\s*[:–—-]\s*(.+)$/i);
+          if (inlineBox) {
+            currentBox = inlineBox[1].replace(/\s+/g, ' ').replace(/^box/i, 'Box');
+            cleanDesc = inlineBox[2].trim();
+          }
+
           // If this line is clearly a standalone top-level product (and not bulleted under a section), exit section context
           let activeSection = currentSection;
-          if (!isBulleted && isStandaloneProductLine(description)) {
+          if (!isBulleted && isStandaloneProductLine(expandUserShorthand(cleanDesc))) {
             currentSection = null;
             activeSection = null;
           }
 
           parsed.push({
             rawLine,
-            description,
+            description: cleanDesc,
+            expandedDescription: expandUserShorthand(cleanDesc),
             qty,
             qtyUnclear,
+            boxLabel: currentBox,
             sectionContext: activeSection
           });
         }
@@ -1223,7 +1294,8 @@
       }
 
       function matchDescriptionToProduct(description, sectionContext) {
-        const norm = normalizeText(description);
+        const expanded = expandUserShorthand(description);
+        const norm = normalizeText(expanded);
 
         // 0. If this item was listed under a Section Header (especially Pans 2.5kg, Pans 3kg, Single Twirls, Flutes, etc.)
         if (sectionContext) {
@@ -1264,20 +1336,20 @@
           }
         }
 
-        // 0b. Inline Pan flavour detection (e.g. "Pans 2.5kg - Vanilla", "2.5kg Pan Pistachio", "Scoops 3kg - Choc", "Pans 3kg - Vanilla")
-        if (/\b(?:pans?\s*2\s*5\s*kg|2\s*5\s*kg\s*pans?|naeema\s*2\s*5\s*kg)\b/i.test(norm)) {
+        // 0b. Inline Pan detection (anything with 2.5kg / 3kg / clear / silver refers to pans!)
+        if (/\b(?:2\s*5\s*kg|naeema\s*2\s*5)\b/i.test(norm)) {
           const p25 = getProductById('p_naeema_25');
-          if (p25) return { matchType: 'EXACT', product: p25, candidates: [p25], reason: '2.5kg Pan flavour' };
+          if (p25) return { matchType: 'EXACT', product: p25, candidates: [p25], reason: '2.5kg Pan (Clear/Silver)' };
         }
-        if (/\b(?:scoops?\s*3\s*kg|3\s*kg\s*scoops?)\b/i.test(norm)) {
+        if (/\b(?:scoops?\s*3\s*kg|3\s*kg\s*(?:clear\s+|silver\s+)?scoops?)\b/i.test(norm)) {
           const ps3 = getProductById('p_scoops_3kg');
-          if (ps3) return { matchType: 'EXACT', product: ps3, candidates: [ps3], reason: 'Scoops 3kg Pan flavour' };
+          if (ps3) return { matchType: 'EXACT', product: ps3, candidates: [ps3], reason: 'Scoops 3kg Pan' };
         }
-        if (/\b(?:premium\s*3\s*kg|3\s*kg\s*premium)\b/i.test(norm)) {
+        if (/\b(?:premium\s*3\s*kg|3\s*kg\s*(?:clear\s+|silver\s+)?premium)\b/i.test(norm)) {
           const pp3 = getProductById('p_premium_3kg');
-          if (pp3) return { matchType: 'EXACT', product: pp3, candidates: [pp3], reason: 'Premium 3kg Pan flavour' };
+          if (pp3) return { matchType: 'EXACT', product: pp3, candidates: [pp3], reason: 'Premium 3kg Pan' };
         }
-        if (/\b(?:pans?\s*3\s*kg|3\s*kg\s*pans?)\b/i.test(norm)) {
+        if (/\b3\s*kg\b/i.test(norm)) {
           const scoops = getProductById('p_scoops_3kg');
           const prem = getProductById('p_premium_3kg');
           return {
@@ -1286,7 +1358,7 @@
             candidates: [scoops, prem].filter(Boolean),
             categoryOverride: 'Pans 3kg',
             isPan3kgChoice: true,
-            reason: '3kg Pan flavour — confirm whether Scoops 3kg (R 556.52) or Premium 3kg (R 1,113.04)'
+            reason: '3kg Pan (Clear/Silver) — confirm whether Scoops 3kg (R 556.52) or Premium 3kg (R 1,113.04)'
           };
         }
 
@@ -1322,7 +1394,7 @@
           const pNorm = normalizeText(p.name);
           const allTriggers = [pNorm, ...(p.aliases || []).map(normalizeText)];
           for (const trig of allTriggers) {
-            if (trig.length >= 6 && norm.startsWith(trig + ' ')) {
+            if ((trig.length >= 6 || trig === 'cph' || trig === 'fun box') && (norm.startsWith(trig + ' ') || norm.endsWith(' ' + trig))) {
               return {
                 matchType: p.price !== null ? 'EXACT' : 'MISSING_PRICE',
                 product: p,
@@ -1331,6 +1403,43 @@
               };
             }
           }
+        }
+
+        // 3b. Unique flavour & assorted mix recognition (including user shorthand like M& Cream, T Almond, Lotus, C candy, B choc, B gum)
+        const tHits = countFlavourHits(norm, TWIRLS_FLAVOURS);
+        const pHits = countFlavourHits(norm, PREMIUM_FLAVOURS);
+        const cHits = countFlavourHits(norm, CHOC_FLAVOURS);
+        const fHits = countFlavourHits(norm, FLUTES_FLAVOURS);
+        const hasAssortedWord = /\b(assorted|mix|mixed|combo)\b/i.test(norm);
+
+        if ((tHits.length >= 2 || (tHits.length >= 1 && hasAssortedWord)) && pHits.length === 0 && cHits.length === 0) {
+          const prod = getProductById('p_as_twirls_21');
+          if (prod) return { matchType: 'EXACT', product: prod, candidates: [prod], reason: `Assorted Twirls 21 mix (${tHits.join(', ')})` };
+        }
+        if ((pHits.length >= 2 || (pHits.length >= 1 && hasAssortedWord)) && tHits.length === 0 && cHits.length === 0) {
+          const prod = getProductById('p_prem_a_18');
+          if (prod) return { matchType: 'EXACT', product: prod, candidates: [prod], reason: `Premium Assorted 18 mix (${pHits.join(', ')})` };
+        }
+        if ((cHits.length >= 2 || (cHits.length >= 1 && hasAssortedWord)) && tHits.length === 0 && pHits.length === 0) {
+          const prod = getProductById('p_choc_a_15');
+          if (prod) return { matchType: 'EXACT', product: prod, candidates: [prod], reason: `Choc Assorted 15 mix (${cHits.join(', ')})` };
+        }
+
+        const singleProds = [];
+        if (tHits.length === 1) singleProds.push(getProductById('p_sf_twirls_21'));
+        if (pHits.length === 1) singleProds.push(getProductById('p_prem_s_18'));
+        if (cHits.length === 1) singleProds.push(getProductById('p_choc_s_15'));
+        if (fHits.length === 1) singleProds.push(getProductById('p_flutes_10'));
+        if (pHits.includes('Mocha Choc') && tHits.length === 1 && tHits[0] === 'Mocha') {
+          const i = singleProds.findIndex(x => x && x.id === 'p_sf_twirls_21');
+          if (i >= 0) singleProds.splice(i, 1);
+        }
+        const validSingles = singleProds.filter(Boolean);
+        if (validSingles.length === 1) {
+          return { matchType: 'EXACT', product: validSingles[0], candidates: [validSingles[0]], reason: `Matched flavour for ${validSingles[0].name}` };
+        }
+        if (validSingles.length > 1) {
+          return { matchType: 'NEAR_MATCH', product: null, candidates: validSingles, reason: 'Flavour belongs to multiple products — please confirm before applying a price' };
         }
 
         // 4. Never guess for near/similar/ambiguous matches — gather top candidates
@@ -1362,7 +1471,10 @@
       function buildDraftLinesFromParsed(parsedItems) {
         const lines = parsedItems.map(item => {
           const sec = item.sectionContext || null;
-          const displayDesc = sec ? `${sec.label} - ${item.description}` : item.description;
+          const cleanBase = item.expandedDescription && item.expandedDescription !== item.description
+            ? `${item.expandedDescription} (${item.description})`
+            : item.description;
+          const displayDesc = sec ? `${sec.label} - ${cleanBase}` : cleanBase;
           const res = matchDescriptionToProduct(item.description, sec);
           let status = 'CONFIRMED';
           let flagReason = '';
@@ -1388,6 +1500,7 @@
             status,
             flagReason,
             candidates: res.candidates.map(c => c.id),
+            boxLabel: item.boxLabel || null,
             isPan3kgChoice: Boolean(res.isPan3kgChoice),
             isDuplicate: false,
             duplicateResolved: false
@@ -1428,10 +1541,26 @@
       // =========================================================================
       // 6. PRODUCT GROUPING ENGINE (Zero-Guessing Categorisation)
       // =========================================================================
-      function classifyItemForGrouping(description, sectionContext) {
-        const norm = normalizeText(description);
+      function countFlavourHits(normDesc, flavourList) {
+        const hits = [];
+        // Sort longest first so "Mocha Choc" matches before "Mocha" and "Choc Almond White" before "Choc Almond"
+        const sorted = [...flavourList].sort((a, b) => b.length - a.length);
+        let remaining = normDesc;
+        sorted.forEach(fl => {
+          const flNorm = normalizeText(fl);
+          if (flNorm && remaining.includes(flNorm)) {
+            hits.push(fl);
+            remaining = remaining.replace(flNorm, ' ');
+          }
+        });
+        return hits;
+      }
 
-        // 0. Section context (e.g. flavours listed under Pans 2.5kg, Pans 3kg, Single Twirls, Flutes)
+      function classifyItemForGrouping(description, sectionContext) {
+        const expanded = expandUserShorthand(description);
+        const norm = normalizeText(expanded);
+
+        // 0. Section context (e.g. flavours listed under Pans 2.5kg, Pans 3kg, Single Flavour Twirls 21, Flutes 10)
         if (sectionContext && sectionContext.category) {
           const matched = matchDescriptionToProduct(description, sectionContext);
           return {
@@ -1476,35 +1605,86 @@
           };
         }
 
-        // 3. Check if flavour matches multiple categories (NEVER GUESS!)
-        const matchingCats = new Set();
-        state.products.forEach(p => {
-          (p.flavours || []).forEach(fl => {
-            if (norm.includes(normalizeText(fl))) {
-              matchingCats.add(p.category);
-            }
-          });
-        });
+        // 3. Smart "List of Everything" Flavour Grouping:
+        //    Check Twirls, Premium, Choc, and Flutes flavour lists
+        const twirlHits = countFlavourHits(norm, TWIRLS_FLAVOURS);
+        const premHits = countFlavourHits(norm, PREMIUM_FLAVOURS);
+        const chocHits = countFlavourHits(norm, CHOC_FLAVOURS);
+        const fluteHits = countFlavourHits(norm, FLUTES_FLAVOURS);
 
-        exact.candidates.forEach(c => matchingCats.add(c.category));
+        const isAssortedHint = /\b(assorted|mix|mixed|combo)\b/i.test(norm);
 
-        const catList = Array.from(matchingCats);
-        if (catList.length > 1) {
+        // 3a. Multi-flavour assorted mixes (e.g. "Coconut, Pistachio, Mocha" or "Snickers / Lotus Crumble / Choc Mint")
+        if ((twirlHits.length >= 2 || (twirlHits.length >= 1 && isAssortedHint)) && premHits.length === 0 && chocHits.length === 0) {
           return {
-            status: 'NEEDS_CATEGORY',
-            category: null,
-            candidates: catList.slice(0, 4),
-            matchedProductId: null,
-            reason: 'Could belong to multiple categories — please confirm where it belongs'
+            status: 'CONFIRMED',
+            category: 'Assorted Twirls 21',
+            candidates: ['Assorted Twirls 21'],
+            matchedProductId: 'p_as_twirls_21',
+            reason: `Assorted Twirls mix (${twirlHits.join(', ')})`
+          };
+        }
+        if ((premHits.length >= 2 || (premHits.length >= 1 && isAssortedHint)) && twirlHits.length === 0 && chocHits.length === 0) {
+          return {
+            status: 'CONFIRMED',
+            category: 'Premium Assorted 18',
+            candidates: ['Premium Assorted 18'],
+            matchedProductId: 'p_prem_a_18',
+            reason: `Assorted Premium mix (${premHits.join(', ')})`
+          };
+        }
+        if ((chocHits.length >= 2 || (chocHits.length >= 1 && isAssortedHint)) && twirlHits.length === 0 && premHits.length === 0) {
+          return {
+            status: 'CONFIRMED',
+            category: 'Choc Assorted 15',
+            candidates: ['Choc Assorted 15'],
+            matchedProductId: 'p_choc_a_15',
+            reason: `Assorted Choc mix (${chocHits.join(', ')})`
           };
         }
 
+        // 3b. Ambiguous single flavours that belong to MULTIPLE categories (e.g. Hazelnut & White Chocolate -> Single Flavour Twirls 21 vs Flutes 10)
+        //     NEVER guess — flag and ask user!
+        const matchedSingleCats = [];
+        if (twirlHits.length === 1) matchedSingleCats.push({ cat: 'Single Flavour Twirls 21', prodId: 'p_sf_twirls_21' });
+        if (premHits.length === 1) matchedSingleCats.push({ cat: 'Premium Single 18', prodId: 'p_prem_s_18' });
+        if (chocHits.length === 1) matchedSingleCats.push({ cat: 'Choc Single 15', prodId: 'p_choc_s_15' });
+        if (fluteHits.length === 1) matchedSingleCats.push({ cat: 'Flutes 10', prodId: 'p_flutes_10' });
+
+        // Note: "Mocha Choc" is in Premium and contains "Mocha" (Twirls) — if Premium matched "Mocha Choc", don't double-count Twirls "Mocha"
+        if (premHits.includes('Mocha Choc') && twirlHits.length === 1 && twirlHits[0] === 'Mocha') {
+          const idx = matchedSingleCats.findIndex(x => x.cat === 'Single Flavour Twirls 21');
+          if (idx >= 0) matchedSingleCats.splice(idx, 1);
+        }
+
+        if (matchedSingleCats.length === 1) {
+          return {
+            status: 'CONFIRMED',
+            category: matchedSingleCats[0].cat,
+            candidates: [matchedSingleCats[0].cat],
+            matchedProductId: matchedSingleCats[0].prodId,
+            reason: `Matched flavour for ${matchedSingleCats[0].cat}`
+          };
+        }
+
+        if (matchedSingleCats.length > 1) {
+          return {
+            status: 'NEEDS_CATEGORY',
+            category: null,
+            candidates: matchedSingleCats.map(x => x.cat),
+            matchedProductId: null,
+            reason: 'This flavour belongs to more than one category — please confirm where it goes'
+          };
+        }
+
+        // 4. Fallback: gather any candidate categories from near matches and ask user
+        const fallbackCats = Array.from(new Set(exact.candidates.map(c => c.category)));
         return {
           status: 'NEEDS_CATEGORY',
           category: null,
-          candidates: catList.length === 1 ? catList : [],
+          candidates: fallbackCats.slice(0, 4),
           matchedProductId: null,
-          reason: 'Description does not specify a confirmed category — please select a category'
+          reason: 'Description is unclear — please select which category it belongs to'
         };
       }
 
@@ -1559,14 +1739,49 @@
         }
       }
 
+      function preprocessImageForHandwriting(dataUrl, callback) {
+        const img = new Image();
+        img.onload = function () {
+          try {
+            const maxDim = 2000;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            // Grayscale + gentle contrast boost for handwritten ink on paper
+            for (let i = 0; i < d.length; i += 4) {
+              const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              const boosted = Math.max(0, Math.min(255, (gray - 128) * 1.45 + 128));
+              d[i] = d[i + 1] = d[i + 2] = boosted;
+            }
+            ctx.putImageData(imgData, 0, 0);
+            callback(canvas.toDataURL('image/png'));
+          } catch (err) {
+            callback(dataUrl);
+          }
+        };
+        img.onerror = function () { callback(dataUrl); };
+        img.src = dataUrl;
+      }
+
       function runImageOcr(dataUrl, fileName, onProgress, onTextExtracted) {
         if (typeof Tesseract === 'undefined' || !Tesseract.recognize) {
           if (typeof onProgress === 'function') onProgress(100, 'done', 'Photo attached — review or type lines below.');
           showToast('Photo loaded! Review it on screen and type or paste any lines below.', 'info');
           return;
         }
-        if (typeof onProgress === 'function') onProgress(5, 'running', 'Starting photo text scan...');
-        Tesseract.recognize(dataUrl, 'eng', {
+        if (typeof onProgress === 'function') onProgress(5, 'running', 'Enhancing photo for handwriting scan...');
+        preprocessImageForHandwriting(dataUrl, (processedUrl) => {
+          Tesseract.recognize(processedUrl, 'eng', {
           logger: (m) => {
             if (m && typeof m.progress === 'number' && typeof onProgress === 'function') {
               const pct = Math.max(5, Math.round(m.progress * 100));
@@ -1586,6 +1801,7 @@
         }).catch(() => {
           if (typeof onProgress === 'function') onProgress(100, 'error', 'OCR unavailable');
           showToast('Photo attached! Automatic scan could not run — you can read from the photo preview and type lines below.', 'warning');
+          });
         });
       }
 
@@ -1646,7 +1862,11 @@
             groups[cat].push(l);
           });
 
-          Object.keys(groups).forEach(cat => {
+          Object.keys(groups).sort((a, b) => {
+            const ia = CATEGORIES.indexOf(a);
+            const ib = CATEGORIES.indexOf(b);
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+          }).forEach(cat => {
             const items = groups[cat];
             const catQty = items.reduce((s, i) => s + Number(i.qty), 0);
             const catSubtotal = items.reduce((s, i) => s + Number(i.lineTotal), 0);
@@ -2072,6 +2292,7 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
                   ${badgeHtml}
                 </div>
                 <div class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  ${line.boxLabel ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${escapeHtml(line.boxLabel)}</span>` : ''}
                   <span>Category: <strong class="text-slate-700">${escapeHtml(line.category)}</strong></span>
                   ${prod ? `<span>Matched: <strong class="text-slate-700">${escapeHtml(prod.name)}</strong></span>` : ''}
                 </div>
@@ -2102,15 +2323,31 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         const resultsEl = document.getElementById('group-results-container');
         const statusEl = document.getElementById('group-status-text');
         const actionsEl = document.getElementById('group-export-actions');
+        const switcherEl = document.getElementById('group-view-switcher');
+
+        // Render uploaded photos gallery for Group List
+        const grpPhotoCard = document.getElementById('group-photo-preview-card');
+        const grpGallery = document.getElementById('group-photo-gallery');
+        if (state.groupSession.photos.length > 0) {
+          grpPhotoCard.classList.remove('hidden');
+          document.getElementById('group-photo-count-label').textContent = `${state.groupSession.photos.length} Packing List Photo${state.groupSession.photos.length === 1 ? '' : 's'}`;
+          grpGallery.innerHTML = state.groupSession.photos.map((ph, idx) => `
+            <img src="${ph.dataUrl}" data-zoom-photo-src="${ph.dataUrl}" data-zoom-photo-title="${escapeHtml(ph.name || 'Photo ' + (idx + 1))}" alt="Packing list photo ${idx + 1}" class="h-24 w-full object-cover rounded-lg border border-slate-200 bg-white cursor-pointer hover:opacity-90 transition" />
+          `).join('');
+        } else {
+          grpPhotoCard.classList.add('hidden');
+          grpGallery.innerHTML = '';
+        }
 
         if (items.length === 0) {
           statusEl.textContent = 'No list processed yet.';
           actionsEl.classList.add('hidden');
+          switcherEl.classList.add('hidden');
           pendingEl.innerHTML = '';
           resultsEl.innerHTML = `
             <div class="rounded-xl border border-slate-200 bg-slate-50 py-12 text-center text-slate-400">
               <i data-lucide="layout-grid" class="w-9 h-9 mx-auto mb-2 opacity-50"></i>
-              <p class="text-sm text-slate-500">Grouped products and category subtotals will appear here.</p>
+              <p class="text-sm text-slate-500">Upload packing list photos or paste text to view Per Box Packed or Full Summary per Range.</p>
             </div>
           `;
           return;
@@ -2118,9 +2355,22 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
 
         const pending = items.filter(i => i.status !== 'CONFIRMED');
         const confirmed = items.filter(i => i.status === 'CONFIRMED');
+        const hasBoxes = items.some(i => Boolean(i.boxLabel));
 
-        statusEl.textContent = `${confirmed.length} categorised · ${pending.length} awaiting your category confirmation`;
+        statusEl.textContent = `${confirmed.length} categorised · ${pending.length} awaiting your confirmation${hasBoxes ? ' · Boxes detected' : ''}`;
         actionsEl.classList.remove('hidden');
+        switcherEl.classList.remove('hidden');
+
+        // Update 2-option toggle active styles
+        const btnBox = document.getElementById('btn-view-per-box');
+        const btnRange = document.getElementById('btn-view-per-range');
+        if (state.groupSession.viewMode === 'per-box') {
+          btnBox.className = 'px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-teal-800 shadow-xs';
+          btnRange.className = 'px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900';
+        } else {
+          btnRange.className = 'px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-white text-teal-800 shadow-xs';
+          btnBox.className = 'px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900';
+        }
 
         // Render pending category prompts
         if (pending.length > 0) {
@@ -2138,7 +2388,7 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
                 return `
                   <div class="rounded-lg bg-white border border-amber-200 p-3 space-y-2 text-xs">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="font-semibold text-slate-900">${escapeHtml(item.rawDesc)}</span>
+                      <span class="font-semibold text-slate-900">${item.boxLabel ? `<span class="px-1.5 py-0.5 mr-1.5 rounded bg-slate-100 text-slate-600 font-medium">${escapeHtml(item.boxLabel)}</span>` : ''}${escapeHtml(item.rawDesc)}</span>
                       <span class="text-slate-500">Qty: <strong>${item.qty !== null ? item.qty : '—'}</strong></span>
                     </div>
                     <div class="text-slate-600">${escapeHtml(item.reason)}</div>
@@ -2163,20 +2413,109 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
           pendingEl.innerHTML = '';
         }
 
-        // Group confirmed items
+        if (confirmed.length === 0) {
+          resultsEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-6">Confirm the pending items above to see the organised output.</div>`;
+          return;
+        }
+
+        // OPTION 1: PER BOX PACKED (exact box-by-box layout from the pics)
+        if (state.groupSession.viewMode === 'per-box') {
+          const boxes = {};
+          const boxOrder = [];
+          confirmed.forEach(item => {
+            const bKey = item.boxLabel || 'Unboxed / General';
+            if (!boxes[bKey]) {
+              boxes[bKey] = [];
+              boxOrder.push(bKey);
+            }
+            boxes[bKey].push(item);
+          });
+
+          resultsEl.innerHTML = boxOrder.map(boxName => {
+            const rows = boxes[boxName];
+            const totalQty = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+            let boxVal = 0;
+            rows.forEach(r => {
+              const p = r.matchedProductId ? getProductById(r.matchedProductId) : null;
+              if (p && p.price !== null && r.qty) boxVal += Number(r.qty) * Number(p.price);
+            });
+            return `
+              <div class="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                    <i data-lucide="package" class="w-3.5 h-3.5 text-teal-700"></i>
+                    ${escapeHtml(boxName)}
+                  </span>
+                  <div class="text-xs text-slate-600 flex items-center gap-3">
+                    <span>Box Units: <strong class="text-slate-900">${totalQty}</strong></span>
+                    ${boxVal > 0 ? `<span>Value: <strong class="text-teal-800">${fmtR(boxVal)}</strong></span>` : ''}
+                  </div>
+                </div>
+                <ul class="divide-y divide-slate-100 text-sm">
+                  ${rows.map(r => `
+                    <li class="px-4 py-2.5 flex items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <span class="text-slate-900">${escapeHtml(r.rawDesc)}</span>
+                        <span class="ml-2 inline-block px-2 py-0.5 rounded bg-slate-100 text-[11px] font-medium text-slate-600">${escapeHtml(r.category)}</span>
+                      </div>
+                      <span class="font-semibold text-slate-900 shrink-0">${r.qty !== null ? r.qty : '—'}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+            `;
+          }).join('');
+          return;
+        }
+
+        // OPTION 2: FULL SUMMARY PER RANGE (combined totals across all boxes per range + breakdown)
         const grouped = {};
         confirmed.forEach(item => {
           if (!grouped[item.category]) grouped[item.category] = [];
           grouped[item.category].push(item);
         });
 
-        const catKeys = Object.keys(grouped);
-        if (catKeys.length === 0) {
-          resultsEl.innerHTML = `<div class="text-xs text-slate-500 text-center py-6">Confirm the pending items above to see grouped categories.</div>`;
-          return;
-        }
+        const catKeys = Object.keys(grouped).sort((a, b) => {
+          const ia = CATEGORIES.indexOf(a);
+          const ib = CATEGORIES.indexOf(b);
+          return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+        });
 
-        resultsEl.innerHTML = catKeys.map(cat => {
+        // Compact Range Totals Summary Card at the top
+        const summaryRowsHtml = catKeys.map(cat => {
+          const rows = grouped[cat];
+          const totalQty = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+          let pricedSum = 0;
+          rows.forEach(r => {
+            const p = r.matchedProductId ? getProductById(r.matchedProductId) : null;
+            if (p && p.price !== null && r.qty) pricedSum += Number(r.qty) * Number(p.price);
+          });
+          return `
+            <div class="flex items-center justify-between py-1.5 text-xs">
+              <span class="font-medium text-slate-800">${escapeHtml(cat)}</span>
+              <div class="flex items-center gap-4">
+                <span class="font-bold text-slate-900">${totalQty} units</span>
+                <span class="w-24 text-right font-semibold text-teal-800">${pricedSum > 0 ? fmtR(pricedSum) : '—'}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const grandUnits = confirmed.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+
+        const summaryCardHtml = `
+          <div class="rounded-xl border border-teal-200 bg-teal-50/40 p-4 space-y-2">
+            <div class="flex items-center justify-between pb-2 border-b border-teal-200/70">
+              <span class="text-xs font-bold uppercase tracking-wider text-teal-900">Full Summary per Range</span>
+              <span class="text-xs font-bold text-teal-900">Total: ${grandUnits} units</span>
+            </div>
+            <div class="divide-y divide-teal-100/80">
+              ${summaryRowsHtml}
+            </div>
+          </div>
+        `;
+
+        const detailCardsHtml = catKeys.map(cat => {
           const rows = grouped[cat];
           const totalQty = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
           let pricedSum = 0;
@@ -2199,7 +2538,10 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
               <ul class="divide-y divide-slate-100 text-sm">
                 ${rows.map(r => `
                   <li class="px-4 py-2.5 flex items-center justify-between gap-3">
-                    <span class="text-slate-800">${escapeHtml(r.rawDesc)}</span>
+                    <span class="text-slate-800">
+                      ${escapeHtml(r.rawDesc)}
+                      ${r.boxLabel ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-medium text-slate-500">${escapeHtml(r.boxLabel)}</span>` : ''}
+                    </span>
                     <span class="font-semibold text-slate-900 shrink-0">${r.qty !== null ? r.qty : '—'}</span>
                   </li>
                 `).join('')}
@@ -2207,6 +2549,8 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
             </div>
           `;
         }).join('');
+
+        resultsEl.innerHTML = summaryCardHtml + detailCardsHtml;
       }
 
       function renderPriceList() {
@@ -2734,63 +3078,72 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         const invFileInput = document.getElementById('invoice-file-input');
         const invDropzone = document.getElementById('invoice-dropzone');
 
-        function handleInvoiceFileSelected(file) {
+        function renderInvoicePhotoGallery() {
+          const card = document.getElementById('invoice-photo-preview-card');
+          const gal = document.getElementById('invoice-photo-gallery');
+          if (state.draft.photos.length === 0) {
+            card.classList.add('hidden');
+            gal.innerHTML = '';
+            return;
+          }
+          card.classList.remove('hidden');
+          document.getElementById('invoice-photo-count-label').textContent = `${state.draft.photos.length} Packing List Photo${state.draft.photos.length === 1 ? '' : 's'}`;
+          gal.innerHTML = state.draft.photos.map((ph, idx) => `
+            <img src="${ph.dataUrl}" data-zoom-photo-src="${ph.dataUrl}" data-zoom-photo-title="${escapeHtml(ph.name || 'Photo ' + (idx + 1))}" alt="Packing list photo ${idx + 1}" class="h-24 w-full object-cover rounded-lg border border-slate-200 bg-white cursor-pointer hover:opacity-90 transition" />
+          `).join('');
+        }
+
+        function handleInvoiceFilesSelected(fileList) {
+          const files = Array.from(fileList || []);
+          if (files.length === 0) return;
           const ocrBox = document.getElementById('invoice-ocr-status');
           const ocrLabel = document.getElementById('invoice-ocr-label');
           const ocrPct = document.getElementById('invoice-ocr-pct');
           const ocrBar = document.getElementById('invoice-ocr-bar');
+          const pasteEl = document.getElementById('invoice-paste-input');
 
-          handleFileUpload(file, (text, fileName) => {
-            document.getElementById('invoice-paste-input').value = text;
-            const fnEl = document.getElementById('invoice-file-name');
-            fnEl.textContent = 'Loaded: ' + fileName;
-            fnEl.classList.remove('hidden');
-            processPackingListText(text);
-          }, {
-            onImageLoaded: (dataUrl, fileName) => {
-              state.draft.photoDataUrl = dataUrl;
+          let idx = 0;
+          function processNext() {
+            if (idx >= files.length) return;
+            const file = files[idx++];
+            handleFileUpload(file, (text, fileName) => {
+              const combined = pasteEl.value.trim() && files.length > 1
+                ? pasteEl.value.trim() + '\n\n' + text
+                : (idx > 1 && pasteEl.value.trim() ? pasteEl.value.trim() + '\n\n' + text : text);
+              pasteEl.value = combined;
               const fnEl = document.getElementById('invoice-file-name');
-              fnEl.textContent = 'Photo: ' + fileName;
+              fnEl.textContent = files.length > 1 ? `Loaded ${files.length} files` : 'Loaded: ' + fileName;
               fnEl.classList.remove('hidden');
-              document.getElementById('invoice-photo-img').src = dataUrl;
-              document.getElementById('invoice-photo-preview-card').classList.remove('hidden');
-            },
-            onProgress: (pct, status, label) => {
-              if (status === 'running') {
-                ocrBox.classList.remove('hidden');
-                ocrLabel.textContent = label || 'Reading photo...';
-                ocrPct.textContent = pct + '%';
-                ocrBar.style.width = pct + '%';
-              } else {
-                setTimeout(() => ocrBox.classList.add('hidden'), 600);
+              processPackingListText(combined);
+              processNext();
+            }, {
+              onImageLoaded: (dataUrl, fileName) => {
+                state.draft.photos.push({ name: fileName, dataUrl });
+                renderInvoicePhotoGallery();
+              },
+              onProgress: (pct, status, label) => {
+                if (status === 'running') {
+                  ocrBox.classList.remove('hidden');
+                  ocrLabel.textContent = `${label || 'Reading photo...'} (${idx}/${files.length})`;
+                  ocrPct.textContent = pct + '%';
+                  ocrBar.style.width = pct + '%';
+                } else if (idx >= files.length) {
+                  setTimeout(() => ocrBox.classList.add('hidden'), 600);
+                }
               }
-            }
-          });
+            });
+          }
+          processNext();
         }
 
         invFileInput.addEventListener('change', (e) => {
-          const file = e.target.files[0];
-          if (!file) return;
-          handleInvoiceFileSelected(file);
+          handleInvoiceFilesSelected(e.target.files);
           invFileInput.value = '';
         });
 
-        const zoomPhoto = () => {
-          if (!state.draft.photoDataUrl) return;
-          openModal(
-            'Packing List Photo',
-            `<div class="flex justify-center"><img src="${state.draft.photoDataUrl}" alt="Packing list full view" class="max-w-full max-h-[70vh] rounded-lg border border-slate-200" /></div>`,
-            `<button type="button" id="photo-modal-close" class="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium">Close</button>`
-          );
-          const cBtn = document.getElementById('photo-modal-close');
-          if (cBtn) cBtn.addEventListener('click', closeModal);
-        };
-        document.getElementById('btn-zoom-invoice-photo').addEventListener('click', zoomPhoto);
-        document.getElementById('invoice-photo-img').addEventListener('click', zoomPhoto);
         document.getElementById('btn-remove-invoice-photo').addEventListener('click', () => {
-          state.draft.photoDataUrl = '';
-          document.getElementById('invoice-photo-img').src = '';
-          document.getElementById('invoice-photo-preview-card').classList.add('hidden');
+          state.draft.photos = [];
+          renderInvoicePhotoGallery();
         });
 
         ['dragenter', 'dragover'].forEach(ev => {
@@ -2800,8 +3153,9 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
           invDropzone.addEventListener(ev, (e) => { e.preventDefault(); invDropzone.classList.remove('drop-zone-active'); });
         });
         invDropzone.addEventListener('drop', (e) => {
-          const file = e.dataTransfer.files[0];
-          if (file) handleInvoiceFileSelected(file);
+          if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            handleInvoiceFilesSelected(e.dataTransfer.files);
+          }
         });
 
         // Process packing list button
@@ -2846,11 +3200,10 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         document.getElementById('btn-clear-draft').addEventListener('click', () => {
           state.draft.lines = [];
           state.draft.rawText = '';
-          state.draft.photoDataUrl = '';
+          state.draft.photos = [];
           document.getElementById('invoice-paste-input').value = '';
           document.getElementById('invoice-file-name').classList.add('hidden');
-          document.getElementById('invoice-photo-preview-card').classList.add('hidden');
-          document.getElementById('invoice-photo-img').src = '';
+          renderInvoicePhotoGallery();
           renderAll();
         });
 
@@ -2921,23 +3274,55 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         // Group List uploads & buttons
         const grpFileInput = document.getElementById('group-file-input');
         grpFileInput.addEventListener('change', (e) => {
-          const file = e.target.files[0];
-          if (!file) return;
+          const files = Array.from(e.target.files || []);
+          if (files.length === 0) return;
           const grpOcr = document.getElementById('group-ocr-status');
-          handleFileUpload(file, (text) => {
-            document.getElementById('group-paste-input').value = text;
-            runGroupingOnText(text);
-          }, {
-            onProgress: (pct, status, label) => {
-              if (status === 'running') {
-                grpOcr.classList.remove('hidden');
-                grpOcr.textContent = `${label || 'Reading photo...'} (${pct}%)`;
-              } else {
-                grpOcr.classList.add('hidden');
+          const grpPaste = document.getElementById('group-paste-input');
+          let idx = 0;
+          function nextGrpFile() {
+            if (idx >= files.length) return;
+            const file = files[idx++];
+            handleFileUpload(file, (text) => {
+              const combined = idx > 1 && grpPaste.value.trim() ? grpPaste.value.trim() + '\n\n' + text : text;
+              grpPaste.value = combined;
+              runGroupingOnText(combined);
+              nextGrpFile();
+            }, {
+              onImageLoaded: (dataUrl, fileName) => {
+                state.groupSession.photos.push({ name: fileName, dataUrl });
+                renderGroupList();
+                refreshIcons();
+              },
+              onProgress: (pct, status, label) => {
+                if (status === 'running') {
+                  grpOcr.classList.remove('hidden');
+                  grpOcr.textContent = `${label || 'Reading photo...'} (${idx}/${files.length} — ${pct}%)`;
+                } else if (idx >= files.length) {
+                  grpOcr.classList.add('hidden');
+                }
               }
-            }
-          });
+            });
+          }
+          nextGrpFile();
           grpFileInput.value = '';
+        });
+
+        document.getElementById('btn-remove-group-photos').addEventListener('click', () => {
+          state.groupSession.photos = [];
+          renderGroupList();
+          refreshIcons();
+        });
+
+        document.getElementById('btn-view-per-box').addEventListener('click', () => {
+          state.groupSession.viewMode = 'per-box';
+          renderGroupList();
+          refreshIcons();
+        });
+
+        document.getElementById('btn-view-per-range').addEventListener('click', () => {
+          state.groupSession.viewMode = 'per-range';
+          renderGroupList();
+          refreshIcons();
         });
 
         document.getElementById('btn-run-grouping').addEventListener('click', () => {
@@ -2951,22 +3336,37 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
 
         document.getElementById('btn-load-sample-group').addEventListener('click', () => {
           const sample = [
-            '8 x Single Flavour Twirls 21 - Granadilla',
-            '4 x Flutes 10 - White Chocolate',
-            '6 x Single Flavour Twirls 21 - Turkish Delight',
-            '5 x Hazelnut',
-            '3 x Premium Single 18 - Lotus Crumble',
-            '4 x Fruit Pops 12',
-            '2 x Kulfi (14)',
-            '3 x Single Flavour Choc 15 - Ferrero'
+            'Box 1',
+            'T Almond 4',
+            'Coconut 6',
+            'CPH 5',
+            'Assorted sorbet 3',
+            '',
+            'Box 2',
+            'M& Cream 4',
+            'Lotus 3',
+            'C candy 2',
+            'B choc 3',
+            'B gum 2',
+            'Fun Box 4',
+            '',
+            'Box 3',
+            '2.5kg clear',
+            '- Vanilla 2',
+            '- Strawberry 1',
+            '3kg silver',
+            '- Pistachio 2',
+            'Hazelnut 4',
+            '2 liter tubs 3'
           ].join('\n');
           document.getElementById('group-paste-input').value = sample;
           runGroupingOnText(sample);
-          showToast('Sample list processed — confirm where "Hazelnut" belongs.', 'info');
+          showToast('Loaded Box 1–3 sample with shorthand & pans — toggle between Option 1 (Per Box) and Option 2 (Summary per Range).', 'info');
         });
 
         document.getElementById('btn-clear-group').addEventListener('click', () => {
           state.groupSession.items = [];
+          state.groupSession.photos = [];
           document.getElementById('group-paste-input').value = '';
           renderAll();
         });
@@ -2996,9 +3396,26 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
             showToast(`Confirm the ${pending.length} pending category item(s) first.`, 'warning');
             return;
           }
-          const linesText = state.groupSession.items
-            .map(i => `${i.qty !== null ? i.qty : '?'} x ${i.rawDesc}`)
-            .join('\n');
+          // Build grouped text with canonical category headers so New Invoice keeps exact groupings & prices
+          const grouped = {};
+          state.groupSession.items.forEach(i => {
+            if (!grouped[i.category]) grouped[i.category] = [];
+            grouped[i.category].push(i);
+          });
+          const orderedCats = Object.keys(grouped).sort((a, b) => {
+            const ia = CATEGORIES.indexOf(a);
+            const ib = CATEGORIES.indexOf(b);
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+          });
+          const linesText = orderedCats.map(cat => {
+            const rows = grouped[cat].map(i => {
+              const qtyStr = i.qty !== null ? i.qty : '?';
+              const cleanDesc = i.rawDesc.toLowerCase().startsWith(cat.toLowerCase()) ? i.rawDesc : `${cat} - ${i.rawDesc}`;
+              return `${qtyStr} x ${cleanDesc}`;
+            });
+            return rows.join('\n');
+          }).join('\n');
+
           document.getElementById('invoice-paste-input').value = linesText;
           processPackingListText(linesText);
           switchTab('new-invoice');
@@ -3050,6 +3467,18 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
 
         // Delegated Clicks across dynamic views
         document.getElementById('app-shell').addEventListener('click', (e) => {
+          const zoomImg = e.target.closest('[data-zoom-photo-src]');
+          if (zoomImg) {
+            openModal(
+              zoomImg.dataset.zoomPhotoTitle || 'Packing List Photo',
+              `<div class="flex justify-center"><img src="${zoomImg.dataset.zoomPhotoSrc}" alt="Packing list full view" class="max-w-full max-h-[70vh] rounded-lg border border-slate-200" /></div>`,
+              `<button type="button" id="photo-modal-close" class="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium">Close</button>`
+            );
+            const cBtn = document.getElementById('photo-modal-close');
+            if (cBtn) cBtn.addEventListener('click', closeModal);
+            return;
+          }
+
           const jumpBtn = e.target.closest('[data-jump-tab]');
           if (jumpBtn) {
             switchTab(jumpBtn.dataset.jumpTab);
@@ -3273,12 +3702,16 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         state.groupSession.rawText = text;
         state.groupSession.items = items.map(it => {
           const sec = it.sectionContext || null;
-          const displayDesc = sec ? `${sec.label} - ${it.description}` : it.description;
+          const cleanBase = it.expandedDescription && it.expandedDescription !== it.description
+            ? `${it.expandedDescription} (${it.description})`
+            : it.description;
+          const displayDesc = sec ? `${sec.label} - ${cleanBase}` : cleanBase;
           const cls = classifyItemForGrouping(it.description, sec);
           return {
             id: uid('grp'),
             rawDesc: displayDesc,
             qty: it.qty,
+            boxLabel: it.boxLabel || null,
             status: cls.status,
             category: cls.category,
             candidates: cls.candidates,
@@ -3286,24 +3719,55 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
             reason: cls.reason
           };
         });
+        // If pallet boxes were detected, default cleanly to Option 1 (Per Box Packed) so user can toggle between Option 1 & Option 2
+        if (state.groupSession.items.some(i => Boolean(i.boxLabel))) {
+          state.groupSession.viewMode = 'per-box';
+        }
         renderAll();
       }
 
       function buildGroupedPlainText() {
-        const grouped = {};
-        state.groupSession.items
-          .filter(i => i.status === 'CONFIRMED')
-          .forEach(i => {
-            if (!grouped[i.category]) grouped[i.category] = [];
-            grouped[i.category].push(i);
+        const confirmed = state.groupSession.items.filter(i => i.status === 'CONFIRMED');
+        if (state.groupSession.viewMode === 'per-box') {
+          const boxes = {};
+          const order = [];
+          confirmed.forEach(i => {
+            const k = i.boxLabel || 'Unboxed / General';
+            if (!boxes[k]) { boxes[k] = []; order.push(k); }
+            boxes[k].push(i);
           });
+          return order.map(b => {
+            const rows = boxes[b];
+            const sub = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+            const lines = rows.map(r => `- ${r.rawDesc} [${r.category}]: ${r.qty !== null ? r.qty : '?'}`);
+            return `${b} (Total Units: ${sub})\n${lines.join('\n')}`;
+          }).join('\n\n');
+        }
 
-        return Object.keys(grouped).map(cat => {
+        const grouped = {};
+        confirmed.forEach(i => {
+          if (!grouped[i.category]) grouped[i.category] = [];
+          grouped[i.category].push(i);
+        });
+        const orderedCats = Object.keys(grouped).sort((a, b) => {
+          const ia = CATEGORIES.indexOf(a);
+          const ib = CATEGORIES.indexOf(b);
+          return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+        });
+
+        const summaryHeader = 'SUMMARY PER RANGE\n' + orderedCats.map(cat => {
+          const sub = grouped[cat].reduce((s, r) => s + (Number(r.qty) || 0), 0);
+          return `- ${cat}: ${sub}`;
+        }).join('\n');
+
+        const details = orderedCats.map(cat => {
           const rows = grouped[cat];
           const sub = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
-          const lines = rows.map(r => `- ${r.rawDesc}: ${r.qty !== null ? r.qty : '?'}`);
+          const lines = rows.map(r => `- ${r.rawDesc}${r.boxLabel ? ' (' + r.boxLabel + ')' : ''}: ${r.qty !== null ? r.qty : '?'}`);
           return `${cat} (Subtotal: ${sub})\n${lines.join('\n')}`;
         }).join('\n\n');
+
+        return summaryHeader + '\n\n' + details;
       }
 
       function fallbackCopy(text) {
