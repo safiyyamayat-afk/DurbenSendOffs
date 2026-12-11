@@ -171,6 +171,15 @@
               <p class="text-sm text-slate-500">Upload or paste a Durban packing list. Every product, quantity, and dispatch date is verified before finalising.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-open-saved-lists-inv" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+                <i data-lucide="bookmark" class="w-3.5 h-3.5 text-teal-700"></i>
+                <span>Saved Lists</span>
+                <span id="saved-lists-count-inv" class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">0</span>
+              </button>
+              <button id="btn-save-packing-list-inv" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 transition">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                Save Packing List
+              </button>
               <button id="btn-load-sample-invoice" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5 text-teal-600"></i>
                 Load Sample Packing List
@@ -180,6 +189,17 @@
                 Reset Draft
               </button>
             </div>
+          </div>
+
+          <!-- Active Invoice Edit Mode Banner -->
+          <div id="edit-invoice-banner" class="hidden mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-xs text-amber-900">
+              <i data-lucide="pencil-line" class="w-4 h-4 text-amber-700 shrink-0"></i>
+              <span><strong id="edit-invoice-banner-title">Editing Saved Invoice</strong> — Changes will update this invoice in History while keeping its original invoice number.</span>
+            </div>
+            <button id="btn-cancel-invoice-edit" type="button" class="px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-xs font-semibold text-amber-900 transition">
+              Cancel Edit
+            </button>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-12 gap-4 pt-4">
@@ -366,7 +386,16 @@
               <h2 class="text-lg font-semibold text-slate-900">Upload &amp; Group Product List</h2>
               <p class="text-sm text-slate-500">Organise mixed product lists cleanly into categories with subtotals. Ambiguous items are always flagged for your confirmation and remembered for future lists.</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-open-saved-lists-grp" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+                <i data-lucide="bookmark" class="w-3.5 h-3.5 text-teal-700"></i>
+                <span>Saved Lists</span>
+                <span id="saved-lists-count-grp" class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">0</span>
+              </button>
+              <button id="btn-save-packing-list-grp" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 transition">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                Save List
+              </button>
               <button id="btn-load-sample-group" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5 text-teal-600"></i>
                 Load Sample Mixed List
@@ -743,8 +772,11 @@
         products: JSON.parse(JSON.stringify(INITIAL_PRODUCTS)),
         learnedMatches: {},    // normalizedText -> productId
         learnedCategories: {}, // normalizedText -> categoryName
-        invoices: [],          // Immutable finalised invoices
+        invoices: [],          // Finalised invoices (editable on demand, unaffected by master price edits)
+        savedPackingLists: [], // [{ id, name, dispatchDate, rawText, savedAt, lineCount }]
         draft: {
+          editingInvoiceId: null,
+          editingInvoiceNumber: null,
           dispatchDate: '',
           schedule: 'Weekly',
           includeTransport: true,
@@ -793,6 +825,7 @@
           if (saved.learnedMatches && typeof saved.learnedMatches === 'object') state.learnedMatches = saved.learnedMatches;
           if (saved.learnedCategories && typeof saved.learnedCategories === 'object') state.learnedCategories = saved.learnedCategories;
           if (Array.isArray(saved.invoices)) state.invoices = saved.invoices;
+          if (Array.isArray(saved.savedPackingLists)) state.savedPackingLists = saved.savedPackingLists;
           if (migratedFromLegacy) saveState();
         } catch (err) {
           // Storage unavailable in sandboxed context; continue in-memory
@@ -805,7 +838,8 @@
             products: state.products,
             learnedMatches: state.learnedMatches,
             learnedCategories: state.learnedCategories,
-            invoices: state.invoices
+            invoices: state.invoices,
+            savedPackingLists: state.savedPackingLists
           }));
         } catch (err) {
           // Ignore storage quota or sandbox errors
@@ -2078,6 +2112,11 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         }
         document.getElementById('nav-history-count').textContent = String(state.invoices.length);
         document.getElementById('mobile-history-count').textContent = String(state.invoices.length);
+        const slCount = String(state.savedPackingLists.length);
+        const slInv = document.getElementById('saved-lists-count-inv');
+        const slGrp = document.getElementById('saved-lists-count-grp');
+        if (slInv) slInv.textContent = slCount;
+        if (slGrp) slGrp.textContent = slCount;
       }
 
       function switchTab(tabName) {
@@ -2109,8 +2148,29 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         document.getElementById('transport-amount-input').value = Number(state.draft.transportAmount).toFixed(2);
         document.getElementById('toggle-group-invoice').checked = state.draft.groupOnInvoice;
 
-        // Invoice number calculation
-        const numInfo = computeNextInvoiceNumber(state.draft.dispatchDate);
+        // Edit mode banner
+        const editBanner = document.getElementById('edit-invoice-banner');
+        const finalBtnEl = document.getElementById('btn-finalise-invoice');
+        if (state.draft.editingInvoiceId) {
+          editBanner.classList.remove('hidden');
+          document.getElementById('edit-invoice-banner-title').textContent = `Editing Saved Invoice ${state.draft.editingInvoiceNumber}`;
+          finalBtnEl.innerHTML = `<i data-lucide="save" class="w-4 h-4"></i> Save Changes to ${escapeHtml(state.draft.editingInvoiceNumber)}`;
+        } else {
+          editBanner.classList.add('hidden');
+          finalBtnEl.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> Finalise &amp; Save Invoice`;
+        }
+
+        // Invoice number calculation (preserves existing number when editing a saved invoice)
+        const numInfo = state.draft.editingInvoiceId
+          ? (state.draft.dispatchDate ? {
+              invoiceNumber: state.draft.editingInvoiceNumber,
+              yearMonth: state.draft.dispatchDate.slice(0, 7),
+              mm: state.draft.dispatchDate.slice(5, 7),
+              sequence: parseInt((state.draft.editingInvoiceNumber || '').split('-')[1], 10) || 1,
+              existingForMonth: state.invoices.filter(i => i.yearMonth === state.draft.dispatchDate.slice(0, 7)).map(i => i.invoiceNumber),
+              isRetrospective: false
+            } : null)
+          : computeNextInvoiceNumber(state.draft.dispatchDate);
         const numEl = document.getElementById('assigned-invoice-number');
         const metaEl = document.getElementById('assigned-invoice-meta');
         const pillsEl = document.getElementById('month-history-pills');
@@ -2303,7 +2363,8 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
                   <div class="flex items-center justify-end gap-1.5 text-xs text-slate-600">
                     <span>Qty:</span>
                     <input type="number" min="1" step="1" value="${line.qty !== null ? line.qty : ''}" data-inline-qty="${line.id}" class="w-16 rounded border border-slate-300 px-1.5 py-0.5 text-right text-xs font-semibold text-slate-900 bg-white" />
-                    <span>× ${line.unitPrice !== null ? fmtR(line.unitPrice) : '—'}</span>
+                    <span>× R</span>
+                    <input type="number" min="0" step="0.01" value="${line.unitPrice !== null ? Number(line.unitPrice).toFixed(2) : ''}" data-inline-price="${line.id}" placeholder="—" class="w-20 rounded border border-slate-300 px-1.5 py-0.5 text-right text-xs font-medium text-slate-800 bg-white" title="Unit Price (R)" />
                   </div>
                   <div class="text-sm font-bold text-slate-900 mt-0.5">${lineTotal}</div>
                 </div>
@@ -2716,6 +2777,9 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
                   <button type="button" data-action="view-history-invoice" data-inv-id="${inv.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium transition">
                     <i data-lucide="eye" class="w-3.5 h-3.5"></i>Open
                   </button>
+                  <button type="button" data-action="edit-history-invoice" data-inv-id="${inv.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-medium transition" title="Edit this invoice">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>Edit
+                  </button>
                   <button type="button" data-action="print-history-invoice" data-inv-id="${inv.id}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition" title="Print / Save PDF">
                     <i data-lucide="printer" class="w-3.5 h-3.5"></i>
                   </button>
@@ -2814,7 +2878,11 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
       // 11. BUILD PREVIEW / FINALISE INVOICE SNAPSHOT
       // =========================================================================
       function buildCurrentInvoiceObject() {
-        const numInfo = computeNextInvoiceNumber(state.draft.dispatchDate);
+        if (!state.draft.dispatchDate) return null;
+        const isEditing = Boolean(state.draft.editingInvoiceId);
+        const numInfo = isEditing
+          ? { invoiceNumber: state.draft.editingInvoiceNumber, yearMonth: state.draft.dispatchDate.slice(0, 7) }
+          : computeNextInvoiceNumber(state.draft.dispatchDate);
         if (!numInfo) return null;
 
         const lines = state.draft.lines.map(l => ({
@@ -2843,15 +2911,17 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         const totalAmount = Number(lines.reduce((s, l) => s + l.lineTotal, 0).toFixed(2));
 
         return {
-          id: uid('inv'),
+          id: isEditing ? state.draft.editingInvoiceId : uid('inv'),
           invoiceNumber: numInfo.invoiceNumber,
           yearMonth: numInfo.yearMonth,
           dispatchDate: state.draft.dispatchDate,
           schedule: state.draft.schedule,
           groupOnInvoice: state.draft.groupOnInvoice,
+          rawText: state.draft.rawText || '',
           lines,
           totalAmount,
-          createdAt: new Date().toISOString()
+          createdAt: isEditing ? ((state.invoices.find(i => i.id === state.draft.editingInvoiceId) || {}).createdAt || new Date().toISOString()) : new Date().toISOString(),
+          updatedAt: isEditing ? new Date().toISOString() : null
         };
       }
 
@@ -2868,6 +2938,9 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
 
         const footerHtml = isHistorical
           ? `
+            <button type="button" id="modal-btn-edit-hist" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-sm font-medium text-amber-900 mr-auto">
+              <i data-lucide="pencil" class="w-4 h-4"></i>Edit Invoice
+            </button>
             <button type="button" id="modal-btn-dl-csv" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">
               <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>Download CSV
             </button>
@@ -2890,6 +2963,12 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
 
         openModal(title, bodyHtml, footerHtml);
 
+        const editHistBtn = document.getElementById('modal-btn-edit-hist');
+        if (editHistBtn) editHistBtn.addEventListener('click', () => {
+          closeModal();
+          startEditingInvoice(invObj.id);
+        });
+
         const printBtn = document.getElementById('modal-btn-print');
         if (printBtn) printBtn.addEventListener('click', () => printInvoiceObject(invObj));
 
@@ -2911,28 +2990,92 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         }
       }
 
+      function startEditingInvoice(invId) {
+        const inv = state.invoices.find(i => i.id === invId);
+        if (!inv) return;
+        const prodLines = inv.lines.filter(l => !l.isTransport);
+        const transLine = inv.lines.find(l => l.isTransport);
+
+        state.draft.editingInvoiceId = inv.id;
+        state.draft.editingInvoiceNumber = inv.invoiceNumber;
+        state.draft.dispatchDate = inv.dispatchDate;
+        state.draft.schedule = inv.schedule || 'Weekly';
+        state.draft.groupOnInvoice = inv.groupOnInvoice !== false;
+        state.draft.includeTransport = Boolean(transLine);
+        state.draft.transportAmount = transLine ? Number(transLine.unitPrice) : 1600.00;
+        state.draft.rawText = inv.rawText || '';
+        state.draft.lines = prodLines.map(l => ({
+          id: uid('line'),
+          originalDescription: l.description,
+          qty: Number(l.qty),
+          matchedProductId: l.matchedProductId || null,
+          unitPrice: Number(l.unitPrice),
+          category: l.category || 'Uncategorised',
+          status: 'CONFIRMED',
+          flagReason: '',
+          candidates: l.matchedProductId ? [l.matchedProductId] : [],
+          boxLabel: l.boxLabel || null,
+          isPan3kgChoice: false,
+          isDuplicate: false,
+          duplicateResolved: true
+        }));
+
+        document.getElementById('invoice-paste-input').value = state.draft.rawText;
+        switchTab('new-invoice');
+        showToast(`Loaded Invoice ${inv.invoiceNumber} for editing.`, 'info');
+      }
+
+      function cancelInvoiceEdit() {
+        state.draft.editingInvoiceId = null;
+        state.draft.editingInvoiceNumber = null;
+        state.draft.lines = [];
+        state.draft.rawText = '';
+        state.draft.photos = [];
+        document.getElementById('invoice-paste-input').value = '';
+        renderAll();
+      }
+
       function finaliseCurrentDraft() {
         const invObj = buildCurrentInvoiceObject();
         if (!invObj) {
           showToast('Please confirm the dispatch date before finalising.', 'warning');
           return;
         }
-        // Deep clone to ensure complete immutability
+        const wasEditing = Boolean(state.draft.editingInvoiceId);
         const snapshot = JSON.parse(JSON.stringify(invObj));
-        state.invoices.push(snapshot);
+
+        if (wasEditing) {
+          const idx = state.invoices.findIndex(i => i.id === snapshot.id);
+          if (idx >= 0) state.invoices[idx] = snapshot;
+          else state.invoices.push(snapshot);
+        } else {
+          state.invoices.push(snapshot);
+        }
         saveState();
 
-        // Reset draft lines for next load (keep schedule/transport preferences)
+        // Reset draft for next load
+        state.draft.editingInvoiceId = null;
+        state.draft.editingInvoiceNumber = null;
         state.draft.lines = [];
         state.draft.rawText = '';
         state.draft.sourceFileName = '';
+        state.draft.photos = [];
         document.getElementById('invoice-paste-input').value = '';
         const fnEl = document.getElementById('invoice-file-name');
         fnEl.textContent = '';
         fnEl.classList.add('hidden');
+        const gal = document.getElementById('invoice-photo-gallery');
+        if (gal) gal.innerHTML = '';
+        const card = document.getElementById('invoice-photo-preview-card');
+        if (card) card.classList.add('hidden');
 
         renderAll();
-        showToast(`Invoice ${snapshot.invoiceNumber} finalised and saved to History.`, 'success');
+        showToast(
+          wasEditing
+            ? `Invoice ${snapshot.invoiceNumber} updated in History.`
+            : `Invoice ${snapshot.invoiceNumber} finalised and saved to History.`,
+          'success'
+        );
         openInvoicePreviewModal(snapshot, true);
       }
 
@@ -3207,56 +3350,167 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
           renderAll();
         });
 
-        // Add manual line
+        // Add manual line (supports existing Master Price List OR Unspecified/Custom item + optional Save as Product for Future)
         document.getElementById('btn-add-manual-line').addEventListener('click', () => {
           const pricedOptions = state.products
             .filter(p => p.price !== null)
             .map(p => `<option value="${p.id}">${escapeHtml(p.name)} — ${fmtR(p.price)}</option>`)
             .join('');
+          const catOpts = CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
           openModal(
-            'Add Product Line to Invoice',
+            'Add Line to Invoice',
             `<div class="space-y-4">
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Product from Master Price List</label>
-                <select id="ml-prod" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">${pricedOptions}</select>
+              <div class="bg-slate-100 p-1 rounded-xl grid grid-cols-2 gap-1 text-xs font-semibold">
+                <button type="button" id="ml-tab-existing" class="py-2 rounded-lg bg-white text-teal-800 shadow-xs">From Price List</button>
+                <button type="button" id="ml-tab-custom" class="py-2 rounded-lg text-slate-600 hover:text-slate-900">Unspecified / New Item</button>
               </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Flavour / Description Note (optional)</label>
-                <input id="ml-note" type="text" placeholder="e.g. Coconut or Snickers" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+
+              <!-- Existing Product Form -->
+              <div id="ml-panel-existing" class="space-y-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Product from Master Price List</label>
+                  <select id="ml-prod" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">${pricedOptions}</select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Flavour / Description Note (optional)</label>
+                  <input id="ml-note" type="text" placeholder="e.g. Coconut or Snickers" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity</label>
+                  <input id="ml-qty" type="number" min="1" step="1" value="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
               </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity</label>
-                <input id="ml-qty" type="number" min="1" step="1" value="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+
+              <!-- Unspecified / Custom Item Form -->
+              <div id="ml-panel-custom" class="hidden space-y-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Item Name / Description <span class="text-rose-600">*</span></label>
+                  <input id="ml-custom-name" type="text" placeholder="e.g. Special Event Box or Kunafa Cup" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity <span class="text-rose-600">*</span></label>
+                    <input id="ml-custom-qty" type="number" min="1" step="1" value="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Price (R) <span class="text-rose-600">*</span></label>
+                    <input id="ml-custom-price" type="number" min="0" step="0.01" placeholder="0.00" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Category / Range</label>
+                    <select id="ml-custom-cat" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white">${catOpts}</select>
+                  </div>
+                </div>
+                <label class="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50/60 p-3 text-xs text-teal-900 cursor-pointer">
+                  <input id="ml-save-as-product" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-teal-700" />
+                  <span><strong>Save as a product for future invoices</strong> — adds this item and price to your Master Product &amp; Price List automatically.</span>
+                </label>
               </div>
             </div>`,
             `<button type="button" id="ml-cancel" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700">Cancel</button>
-             <button type="button" id="ml-add" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium">Add Line</button>`
+             <button type="button" id="ml-add" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium">Add to Invoice</button>`
           );
+
+          let mode = 'existing';
+          const tabEx = document.getElementById('ml-tab-existing');
+          const tabCu = document.getElementById('ml-tab-custom');
+          const panelEx = document.getElementById('ml-panel-existing');
+          const panelCu = document.getElementById('ml-panel-custom');
+
+          tabEx.addEventListener('click', () => {
+            mode = 'existing';
+            panelEx.classList.remove('hidden');
+            panelCu.classList.add('hidden');
+            tabEx.className = 'py-2 rounded-lg bg-white text-teal-800 shadow-xs';
+            tabCu.className = 'py-2 rounded-lg text-slate-600 hover:text-slate-900';
+          });
+          tabCu.addEventListener('click', () => {
+            mode = 'custom';
+            panelCu.classList.remove('hidden');
+            panelEx.classList.add('hidden');
+            tabCu.className = 'py-2 rounded-lg bg-white text-teal-800 shadow-xs';
+            tabEx.className = 'py-2 rounded-lg text-slate-600 hover:text-slate-900';
+          });
+
           document.getElementById('ml-cancel').addEventListener('click', closeModal);
           document.getElementById('ml-add').addEventListener('click', () => {
-            const p = getProductById(document.getElementById('ml-prod').value);
-            const note = document.getElementById('ml-note').value.trim();
-            const qty = parseFloat(document.getElementById('ml-qty').value);
-            if (!p || isNaN(qty) || qty <= 0) {
-              showToast('Select a product and enter a valid quantity.', 'warning');
-              return;
+            if (mode === 'existing') {
+              const p = getProductById(document.getElementById('ml-prod').value);
+              const note = document.getElementById('ml-note').value.trim();
+              const qty = parseFloat(document.getElementById('ml-qty').value);
+              if (!p || isNaN(qty) || qty <= 0) {
+                showToast('Select a product and enter a valid quantity.', 'warning');
+                return;
+              }
+              const desc = note ? `${p.name} - ${note}` : p.name;
+              state.draft.lines.push({
+                id: uid('line'),
+                originalDescription: desc,
+                qty,
+                matchedProductId: p.id,
+                unitPrice: p.price,
+                category: p.category,
+                status: 'CONFIRMED',
+                flagReason: '',
+                candidates: [p.id],
+                boxLabel: null,
+                isPan3kgChoice: false,
+                isDuplicate: false,
+                duplicateResolved: true
+              });
+              closeModal();
+              renderAll();
+            } else {
+              const name = document.getElementById('ml-custom-name').value.trim();
+              const qty = parseFloat(document.getElementById('ml-custom-qty').value);
+              const price = parseFloat(document.getElementById('ml-custom-price').value);
+              const cat = document.getElementById('ml-custom-cat').value;
+              const saveFuture = document.getElementById('ml-save-as-product').checked;
+
+              if (!name) { showToast('Enter an item description.', 'warning'); return; }
+              if (isNaN(qty) || qty <= 0) { showToast('Enter a valid positive quantity.', 'warning'); return; }
+              if (isNaN(price) || price < 0) { showToast('Enter a valid unit price.', 'warning'); return; }
+
+              let prodId = null;
+              if (saveFuture) {
+                const newProd = {
+                  id: uid('p'),
+                  name,
+                  category: cat,
+                  price: Number(price.toFixed(2)),
+                  flavours: [],
+                  aliases: []
+                };
+                state.products.push(newProd);
+                prodId = newProd.id;
+                saveState();
+              }
+
+              state.draft.lines.push({
+                id: uid('line'),
+                originalDescription: name,
+                qty,
+                matchedProductId: prodId,
+                unitPrice: Number(price.toFixed(2)),
+                category: cat,
+                status: 'CONFIRMED',
+                flagReason: '',
+                candidates: prodId ? [prodId] : [],
+                boxLabel: null,
+                isPan3kgChoice: false,
+                isDuplicate: false,
+                duplicateResolved: true
+              });
+              closeModal();
+              renderAll();
+              showToast(
+                saveFuture
+                  ? `Added "${name}" to invoice and saved to Master Price List for future use.`
+                  : `Added "${name}" to this invoice.`,
+                'success'
+              );
             }
-            const desc = note ? `${p.name} - ${note}` : p.name;
-            state.draft.lines.push({
-              id: uid('line'),
-              originalDescription: desc,
-              qty,
-              matchedProductId: p.id,
-              unitPrice: p.price,
-              category: p.category,
-              status: 'CONFIRMED',
-              flagReason: '',
-              candidates: [p.id],
-              isDuplicate: false,
-              duplicateResolved: true
-            });
-            closeModal();
-            renderAll();
           });
         });
 
@@ -3438,7 +3692,8 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
             products: state.products,
             learnedMatches: state.learnedMatches,
             learnedCategories: state.learnedCategories,
-            invoices: state.invoices
+            invoices: state.invoices,
+            savedPackingLists: state.savedPackingLists
           }, null, 2);
           triggerDownload(`Durban_Dispatch_Backup_${getTodayISO()}.json`, payload, 'application/json');
         });
@@ -3454,6 +3709,7 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
               if (data.learnedMatches) state.learnedMatches = data.learnedMatches;
               if (data.learnedCategories) state.learnedCategories = data.learnedCategories;
               if (Array.isArray(data.invoices)) state.invoices = data.invoices;
+              if (Array.isArray(data.savedPackingLists)) state.savedPackingLists = data.savedPackingLists;
               saveState();
               renderAll();
               showToast('Backup restored successfully.', 'success');
@@ -3607,6 +3863,8 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
           } else if (action === 'view-history-invoice') {
             const inv = state.invoices.find(i => i.id === btn.dataset.invId);
             if (inv) openInvoicePreviewModal(inv, true);
+          } else if (action === 'edit-history-invoice') {
+            startEditingInvoice(btn.dataset.invId);
           } else if (action === 'print-history-invoice') {
             const inv = state.invoices.find(i => i.id === btn.dataset.invId);
             if (inv) printInvoiceObject(inv);
@@ -3616,8 +3874,25 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
           }
         });
 
-        // Delegated inline quantity edit
+        // Delegated inline quantity & unit price edit
         document.getElementById('app-shell').addEventListener('change', (e) => {
+          const priceInp = e.target.closest('[data-inline-price]');
+          if (priceInp) {
+            const id = priceInp.dataset.inlinePrice;
+            const line = state.draft.lines.find(l => l.id === id);
+            if (!line) return;
+            const val = parseFloat(priceInp.value);
+            if (!isNaN(val) && val >= 0) {
+              line.unitPrice = Number(val.toFixed(2));
+              if (line.status === 'MISSING_PRICE' && line.qty !== null && Number(line.qty) > 0) {
+                line.status = 'CONFIRMED';
+                line.flagReason = '';
+              }
+              renderAll();
+            }
+            return;
+          }
+
           const qtyInp = e.target.closest('[data-inline-qty]');
           if (!qtyInp) return;
           const id = qtyInp.dataset.inlineQty;
@@ -3786,11 +4061,136 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         ta.remove();
       }
 
+      function openSavePackingListModal(source) {
+        const text = source === 'group'
+          ? document.getElementById('group-paste-input').value.trim()
+          : (document.getElementById('invoice-paste-input').value.trim() || state.draft.lines.map(l => `${l.qty || '?'} x ${l.originalDescription}`).join('\n'));
+
+        if (!text) {
+          showToast('Upload or paste a packing list first before saving.', 'warning');
+          return;
+        }
+        const defaultName = state.draft.dispatchDate
+          ? `Durban Packing List — ${state.draft.dispatchDate}`
+          : `Durban Packing List — ${getTodayISO()}`;
+
+        openModal(
+          'Save Packing List',
+          `<div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Packing List Name</label>
+              <input id="spl-name" type="text" value="${escapeHtml(defaultName)}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Dispatch Date (optional)</label>
+              <input id="spl-date" type="date" value="${escapeHtml(state.draft.dispatchDate || '')}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <p class="text-xs text-slate-500">Saved locally so you can reopen it anytime into New Invoice or Upload &amp; Group List.</p>
+          </div>`,
+          `<button type="button" id="spl-cancel" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700">Cancel</button>
+           <button type="button" id="spl-save" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium">Save Packing List</button>`
+        );
+
+        document.getElementById('spl-cancel').addEventListener('click', closeModal);
+        document.getElementById('spl-save').addEventListener('click', () => {
+          const name = document.getElementById('spl-name').value.trim() || defaultName;
+          const dDate = document.getElementById('spl-date').value;
+          const lineCount = text.split(/\r?\n/).filter(l => l.trim()).length;
+          state.savedPackingLists.unshift({
+            id: uid('pl'),
+            name,
+            dispatchDate: dDate,
+            rawText: text,
+            lineCount,
+            savedAt: new Date().toISOString()
+          });
+          saveState();
+          closeModal();
+          updateBadges();
+          showToast(`Saved packing list "${name}".`, 'success');
+        });
+      }
+
+      function openSavedPackingListsModal() {
+        const lists = state.savedPackingLists;
+        const bodyHtml = lists.length === 0
+          ? `<div class="py-10 text-center text-slate-400 text-sm">No saved packing lists yet. Click <strong>Save Packing List</strong> after uploading or pasting a list.</div>`
+          : `<div id="saved-lists-modal-items" class="space-y-2.5">
+              ${lists.map(pl => `
+                <div class="rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(pl.name)}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">
+                      ${pl.dispatchDate ? `Dispatch: ${escapeHtml(formatDateDisplay(pl.dispatchDate))} · ` : ''}${pl.lineCount} lines · Saved ${new Date(pl.savedAt).toLocaleDateString('en-GB')}
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button type="button" data-pl-action="load-inv" data-pl-id="${pl.id}" class="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium">Load to Invoice</button>
+                    <button type="button" data-pl-action="load-grp" data-pl-id="${pl.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium">Load to Group</button>
+                    <button type="button" data-pl-action="delete" data-pl-id="${pl.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Delete saved list">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>`;
+
+        openModal(
+          `Saved Packing Lists (${lists.length})`,
+          bodyHtml,
+          `<button type="button" id="spl-list-close" class="px-4 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium">Close</button>`
+        );
+
+        document.getElementById('spl-list-close').addEventListener('click', closeModal);
+        const listWrap = document.getElementById('saved-lists-modal-items');
+        if (listWrap) {
+          listWrap.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-pl-action]');
+            if (!btn) return;
+            const act = btn.dataset.plAction;
+            const pl = state.savedPackingLists.find(x => x.id === btn.dataset.plId);
+            if (!pl) return;
+
+            if (act === 'load-inv') {
+              document.getElementById('invoice-paste-input').value = pl.rawText;
+              if (pl.dispatchDate) state.draft.dispatchDate = pl.dispatchDate;
+              processPackingListText(pl.rawText);
+              closeModal();
+              switchTab('new-invoice');
+              showToast(`Loaded "${pl.name}" into New Invoice.`, 'success');
+            } else if (act === 'load-grp') {
+              document.getElementById('group-paste-input').value = pl.rawText;
+              runGroupingOnText(pl.rawText);
+              closeModal();
+              switchTab('group-list');
+              showToast(`Loaded "${pl.name}" into Upload & Group List.`, 'success');
+            } else if (act === 'delete') {
+              state.savedPackingLists = state.savedPackingLists.filter(x => x.id !== pl.id);
+              saveState();
+              updateBadges();
+              openSavedPackingListsModal();
+            }
+          });
+        }
+      }
+
+      function bindExtraControls() {
+        document.getElementById('btn-cancel-invoice-edit').addEventListener('click', () => {
+          cancelInvoiceEdit();
+          showToast('Cancelled editing — original saved invoice unchanged.', 'info');
+        });
+        document.getElementById('btn-save-packing-list-inv').addEventListener('click', () => openSavePackingListModal('invoice'));
+        document.getElementById('btn-save-packing-list-grp').addEventListener('click', () => openSavePackingListModal('group'));
+        document.getElementById('btn-open-saved-lists-inv').addEventListener('click', openSavedPackingListsModal);
+        document.getElementById('btn-open-saved-lists-grp').addEventListener('click', openSavedPackingListsModal);
+      }
+
       // =========================================================================
       // 14. INITIALIZE
       // =========================================================================
       loadState();
       bindEvents();
+      bindExtraControls();
       renderAll();
     })();
   </script>
