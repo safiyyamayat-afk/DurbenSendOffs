@@ -1602,9 +1602,7 @@
       function buildDraftLinesFromParsed(parsedItems) {
         const lines = parsedItems.map(item => {
           const sec = item.sectionContext || null;
-          const cleanBase = item.expandedDescription && item.expandedDescription !== item.description
-            ? `${item.expandedDescription} (${item.description})`
-            : item.description;
+          const cleanBase = item.expandedDescription || item.description;
           const displayDesc = sec ? `${sec.label} - ${cleanBase}` : cleanBase;
           const res = matchDescriptionToProduct(item.description, sec);
           let status = 'CONFIRMED';
@@ -4088,9 +4086,7 @@ ${buildInvoiceDocumentHtml(invoiceObj)}
         state.groupSession.rawText = text;
         state.groupSession.items = items.map(it => {
           const sec = it.sectionContext || null;
-          const cleanBase = it.expandedDescription && it.expandedDescription !== it.description
-            ? `${it.expandedDescription} (${it.description})`
-            : it.description;
+          const cleanBase = it.expandedDescription || it.description;
           const displayDesc = sec ? `${sec.label} - ${cleanBase}` : cleanBase;
           const cls = classifyItemForGrouping(it.description, sec);
           return {
