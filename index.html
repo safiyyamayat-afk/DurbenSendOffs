@@ -653,8 +653,8 @@
       // =========================================================================
       // 1. GROUNDED MASTER PRODUCT & PRICE DATABASE (Last Column / User Supplied)
       // =========================================================================
-      const STORAGE_KEY = 'durban_dispatch_invoicing_v5';
-      const LEGACY_STORAGE_KEY = 'durban_dispatch_invoicing_v4';
+      const STORAGE_KEY = 'durban_dispatch_invoicing_v6';
+      const LEGACY_STORAGE_KEY = 'durban_dispatch_invoicing_v5';
 
       const CATEGORIES = [
         'Single Flavour Twirls 21',
@@ -703,6 +703,15 @@
 
       const FLUTES_FLAVOURS = ['Hazelnut', 'White Chocolate'];
 
+      const SORBET_FLAVOURS = [
+        'Lemon Mint', 'Passion Fruit', 'Strawberry', 'Lemon',
+        'Pineapple', 'Mango', 'Watermelon', 'Litchi'
+      ];
+
+      const KULFI_FLAVOURS = [
+        'Cardamom & Almond', 'Persian Rose', 'Pistachio'
+      ];
+
       const INITIAL_PRODUCTS = [
         // Twirls
         { id: 'p_sf_twirls_21', name: 'Single Flavour Twirls 21', category: 'Single Flavour Twirls 21', price: 173.91, flavours: TWIRLS_FLAVOURS, aliases: ['single twirls 21', 'single twirls (21)', 'single flavour twirls (21)'] },
@@ -711,7 +720,7 @@
         { id: 'p_as_twirls_12', name: 'Assorted Twirls 12', category: 'Assorted Twirls 12', price: 156.52, flavours: TWIRLS_FLAVOURS, aliases: ['assorted twirls (12)'] },
 
         // Premium
-        { id: 'p_prem_s_18', name: 'Premium Single 18', category: 'Premium Single 18', price: 226.09, flavours: PREMIUM_FLAVOURS, aliases: ['single premium 18', 'single premium (18)', 'premium single (18)'] },
+        { id: 'p_prem_s_18', name: 'Premium Single 18', category: 'Premium Single 18', price: 226.09, flavours: PREMIUM_FLAVOURS, note: 'Paddles 18', aliases: ['single premium 18', 'single premium (18)', 'premium single (18)', 'paddles', 'paddles 18', 'single paddles', 'single paddles 18'] },
         { id: 'p_prem_a_18', name: 'Premium Assorted 18', category: 'Premium Assorted 18', price: 246.96, flavours: PREMIUM_FLAVOURS, note: 'Mix of any 3 flavours (incl. Fun Box / Assorted Paddles 18)', aliases: ['assorted premium 18', 'assorted premium (18)', 'premium assorted (18)', 'fun box', 'funbox', 'fun box 18', 'assorted paddles 18', 'assorted paddles (18)', 'paddles 18'] },
         { id: 'p_prem_s_10', name: 'Premium Single 10', category: 'Premium Single 10', price: 160.00, flavours: PREMIUM_FLAVOURS, aliases: ['single premium 10', 'single premium (10)'] },
         { id: 'p_prem_a_10', name: 'Premium Assorted 10', category: 'Premium Assorted 10', price: 173.91, flavours: PREMIUM_FLAVOURS, aliases: ['assorted premium 10', 'assorted premium (10)'] },
@@ -720,21 +729,21 @@
         { id: 'p_choc_s_15', name: 'Choc Single 15', category: 'Choc Single 15', price: 226.09, flavours: CHOC_FLAVOURS, aliases: ['single flavour choc 15', 'single flavour choc (15)', 'single choc 15'] },
         { id: 'p_choc_a_15', name: 'Choc Assorted 15', category: 'Choc Assorted 15', price: 250.43, flavours: CHOC_FLAVOURS, aliases: ['assorted choc 15', 'assorted choc (15)'] },
         { id: 'p_bounty_18', name: 'Bounty 18', category: 'Choc & Specialty Bars', price: 229.57, flavours: [], aliases: ['bounty (18)'] },
-        { id: 'p_dubai_20', name: 'Dubai Choc 20', category: 'Choc & Specialty Bars', price: 260.87, flavours: [], aliases: ['dubai choc (20)'] },
+        { id: 'p_dubai_20', name: 'Dubai Choc 20', category: 'Choc & Specialty Bars', price: 260.87, flavours: [], aliases: ['dubai choc (20)', 'dubai chocolate', 'dubai choc'] },
         { id: 'p_kinder_20', name: 'Kinder 20', category: 'Choc & Specialty Bars', price: 250.43, flavours: [], aliases: ['kinder (20)'] },
 
         // Fruit Pops, Bites, Flutes, Gallery Box, Sorbet, Kulfi
         { id: 'p_fruit_pops_12', name: 'Fruit Pops 12', category: 'Fruit Pops 12', price: 121.74, flavours: [], aliases: ['fruit pops (12)', 'fruit pops'] },
-        { id: 'p_bites_20', name: 'Bites (20)', category: 'Bites (20)', price: 128.50, flavours: [], aliases: ['bites 20', 'bites'] },
+        { id: 'p_bites_20', name: 'Bites (20)', category: 'Bites (20)', price: 128.50, flavours: [], aliases: ['bites 20', 'bites', 'gelato bites', 'gelato bites 20'] },
         { id: 'p_flutes_10', name: 'Flutes 10', category: 'Flutes 10', price: 160.00, flavours: FLUTES_FLAVOURS, aliases: ['flutes (10)', 'flutes'] },
         { id: 'p_gallery_33', name: 'Gallery Box (33)', category: 'Gallery Box (33)', price: 407.00, flavours: [], aliases: ['gallery box 33', 'gallery box'] },
-        { id: 'p_sorbet_12', name: 'Sorbet 12 Twirls', category: 'Sorbet 12 Twirls', price: 153.04, flavours: [], aliases: ['sorbet 12', 'sorbet (12)'] },
-        { id: 'p_as_sorbet_12', name: 'Assorted Sorbet 12 Twirls', category: 'Assorted Sorbet 12 Twirls', price: 160.00, flavours: [], aliases: ['assorted sorbet', 'assorted sorbet 12', 'assorted sorbet (12)', 'assorted sorbet twirls 12', 'assorted sorbet twirls (12)'] },
-        { id: 'p_kulfi_14', name: 'Kulfi (14)', category: 'Kulfi (14)', price: 261.00, flavours: [], aliases: ['kulfi 14', 'kulfi'] },
+        { id: 'p_sorbet_12', name: 'Sorbet 12 Twirls', category: 'Sorbet 12 Twirls', price: 153.04, flavours: SORBET_FLAVOURS, aliases: ['sorbet 12', 'sorbet (12)', 'sorbet'] },
+        { id: 'p_as_sorbet_12', name: 'Assorted Sorbet 12 Twirls', category: 'Assorted Sorbet 12 Twirls', price: 160.00, flavours: SORBET_FLAVOURS, aliases: ['assorted sorbet', 'assorted sorbet 12', 'assorted sorbet (12)', 'assorted sorbet twirls 12', 'assorted sorbet twirls (12)'] },
+        { id: 'p_kulfi_14', name: 'Kulfi (14)', category: 'Kulfi (14)', price: 261.00, flavours: KULFI_FLAVOURS, aliases: ['kulfi 14', 'kulfi'] },
 
         // Bonbons
         { id: 'p_bonbons_15', name: 'Bonbons 15', category: 'Bonbons', price: 177.39, flavours: [], aliases: ['bonbons (15)'] },
-        { id: 'p_bonbons_dubai', name: 'Bonbons 15 DUBAI CHOC', category: 'Bonbons', price: 194.78, flavours: [], aliases: ['dubai bonbons', 'bonbons dubai choc'] },
+        { id: 'p_bonbons_dubai', name: 'Bonbons 15 DUBAI CHOC', category: 'Bonbons', price: 194.78, flavours: [], aliases: ['dubai bonbons', 'dubai choc bonbons', 'pista bonbons', 'bonbons dubai choc'] },
         { id: 'p_prem_bonbons', name: 'Premium Bonbons', category: 'Bonbons', price: null, flavours: [], note: 'Price not yet confirmed', aliases: [] },
         { id: 'p_gourmet_bonbons', name: 'Gourmet Bonbons', category: 'Bonbons', price: null, flavours: [], note: 'Price not yet confirmed', aliases: [] },
 
@@ -745,9 +754,9 @@
         { id: 'p_soft_classic_5l', name: 'Soft Serve Mix Classic 5l', category: 'Tubs & Soft Serve', price: 490.43, flavours: [], aliases: [] },
         { id: 'p_soft_prem_5l', name: 'Soft Serve Mix Premium 5l', category: 'Tubs & Soft Serve', price: 904.35, flavours: [], aliases: [] },
         { id: 'p_tubs_5l', name: '5l Tubs', category: 'Tubs & Soft Serve', price: 695.65, flavours: [], aliases: ['5l tub', '5 liter tub', '5 liter tubs', '5 litre tub', '5 litre tubs', '5lt tub', '5lt tubs'] },
-        { id: 'p_tubs_2l', name: '2l Tubs', category: 'Tubs & Soft Serve', price: 278.00, flavours: [], note: '2 liter tubs', aliases: ['2l tub', '2l tubs', '2 liter tub', '2 liter tubs', '2 litre tub', '2 litre tubs', '2lt tub', '2lt tubs', '2 l tubs', '2 l tub'] },
-        { id: 'p_tubs_500ml', name: 'Tubs 500ml', category: 'Tubs & Soft Serve', price: 104.35, flavours: [], aliases: ['500ml tubs'] },
-        { id: 'p_tubs_125ml', name: 'Tubs 125ml', category: 'Tubs & Soft Serve', price: 31.30, flavours: [], aliases: ['125ml tubs'] },
+        { id: 'p_tubs_2l', name: '2l Tubs', category: 'Tubs & Soft Serve', price: 278.00, flavours: [], note: '2 liter tubs / Scoops 2L (any flavour)', aliases: ['2l tub', '2l tubs', '2 liter tub', '2 liter tubs', '2 litre tub', '2 litre tubs', '2lt tub', '2lt tubs', '2 l tubs', '2 l tub', 'scoops 2l', '2l scoops', 'scoops 2 liter', 'scoops 2 litre'] },
+        { id: 'p_tubs_500ml', name: 'Tubs 500ml', category: 'Tubs & Soft Serve', price: 104.35, flavours: [], note: 'Scoops 500ml (any flavour)', aliases: ['500ml tubs', 'scoops 500ml', '500ml scoops', '500ml tub'] },
+        { id: 'p_tubs_125ml', name: 'Tubs 125ml', category: 'Tubs & Soft Serve', price: 31.30, flavours: [], note: 'Scoops 125ml (any flavour)', aliases: ['125ml tubs', 'scoops 125ml', '125ml scoops', '125ml tub'] },
 
         // Tasters & Boxes/Cakes
         { id: 'p_taster_twirls', name: 'Taster Twirls', category: 'Tasters', price: 163.48, flavours: [], aliases: [] },
@@ -1014,19 +1023,74 @@
         return '';
       }
 
-      // Expands the user's handwritten/typing shorthand cleanly for matching & grouping
+      // Expands all abbreviations from Abbreviations.pdf & user shorthand cleanly for matching & grouping
       function expandUserShorthand(text) {
-        let s = String(text || '');
+        let s = String(text || '').trim();
+        if (!s) return s;
+
+        // 0. Mixed-box Twirls letter codes (C = Coconut, P = Pistachio, H = Hazelnut, M = Mocha) e.g. CPH, CPM, CHM, C/P/M, C-P-H
+        const compactMixed = s.replace(/[\s\/,-]+/g, '');
+        if (/^[cphm]{2,4}$/i.test(compactMixed) && !/^cc$/i.test(compactMixed)) {
+          const map = { c: 'Coconut', p: 'Pistachio', h: 'Hazelnut', m: 'Mocha' };
+          const parts = compactMixed.toLowerCase().split('').map(ch => map[ch]);
+          // Ensure distinct letters so e.g. "CPH" -> "Assorted Twirls (Coconut, Pistachio, Hazelnut)"
+          if (new Set(parts).size >= 2) {
+            return 'Assorted Twirls (' + Array.from(new Set(parts)).join(', ') + ')';
+          }
+        }
+
+        // Protect "Lemon Mint" and "Persian Rose" before expanding standalone "mint" and "rose"
+        const PH_LEMON_MINT = '__LEMON_MINT__';
+        const PH_PERSIAN_ROSE = '__PERSIAN_ROSE__';
+        s = s.replace(/\blemon\s+mint\b/gi, PH_LEMON_MINT);
+        s = s.replace(/\bpersian\s+rose\b/gi, PH_PERSIAN_ROSE);
+
         const rules = [
+          // Twirls abbreviations
+          [/\bcoco\b/gi, 'Coconut'],
+          [/\bpista\b(?!\s*bonbons?)/gi, 'Pistachio'],
+          [/\bhazel\b(?!nut)/gi, 'Hazelnut'],
+          [/\bliq\b/gi, 'Liquorice'],
+          [/\bpc\b/gi, 'Pecan Crunch'],
+          [/\bpecan\b(?!\s*crunch)/gi, 'Pecan Crunch'],
+          [/\bt\.?\s*\/?\s*almond\b/gi, 'Toasted Almond'],
+          [/\btoasted\b(?!\s*almond)/gi, 'Toasted Almond'],
+          [/\bgran\b/gi, 'Granadilla'],
+          [/\bcof\b/gi, 'Coffee'],
+          [/\bwc\b/gi, 'White Chocolate'],
+          [/\bvb\b/gi, 'Vanilla Bean'],
+          [/\bvanilla\b(?!\s*bean)/gi, 'Vanilla Bean'],
+          [/\btd\b/gi, 'Turkish Delight'],
+          [/\brose\b/gi, 'Turkish Delight'],
+
+          // Paddles (Premium 18) abbreviations
+          [/\bs\s*&\s*c\b/gi, 'Strawberry & Cream'],
+          [/\bs\s*&\s*cream\b/gi, 'Strawberry & Cream'],
+          [/\bs\s+and\s+cream\b/gi, 'Strawberry & Cream'],
+          [/\bsc\b/gi, 'Strawberry & Cream'],
+          [/\bm\s*&\s*c\b/gi, 'Mango & Cream'],
           [/\bm\s*&\s*cream\b/gi, 'Mango & Cream'],
           [/\bm\s+and\s+cream\b/gi, 'Mango & Cream'],
-          [/\bt\.?\s*almond\b/gi, 'Toasted Almond'],
-          [/\bc\.?\s*candy\b/gi, 'Cotton Candy'],
+          [/\bmc\b/gi, 'Mango & Cream'],
+          [/\blindt\b(?!\s*&\s*pralines)/gi, 'Lindt & Pralines'],
           [/\bb\.?\s*choc(?:olate)?\b/gi, 'Belgian Chocolate'],
+          [/\bbelgian\b(?!\s*choc)/gi, 'Belgian Chocolate'],
+          [/\blotus\b(?!\s*crumble)/gi, 'Lotus Crumble'],
+          [/\bmint\b/gi, 'Choc Mint'],
           [/\bb\.?\s*gum\b/gi, 'Bubblegum'],
-          [/\blotus\b(?!\s*crumble)/gi, 'Lotus Crumble']
+          [/\bbubble\b(?!gum)/gi, 'Bubblegum'],
+          [/\bc\.?\s*candy\b/gi, 'Cotton Candy'],
+
+          // Choc range abbreviations (CAW before CA!)
+          [/\bcaw\b/gi, 'Choc Almond White'],
+          [/\bca\b/gi, 'Choc Almond'],
+          [/\bcc\b/gi, 'Crunchie Caramel'],
+          [/\braf\b/gi, 'Raffaello']
         ];
         rules.forEach(([re, rep]) => { s = s.replace(re, rep); });
+
+        s = s.replace(new RegExp(PH_LEMON_MINT, 'g'), 'Lemon Mint');
+        s = s.replace(new RegExp(PH_PERSIAN_ROSE, 'g'), 'Persian Rose');
         return s;
       }
 
@@ -1072,8 +1136,23 @@
           return { label: 'Pans 3kg' + suffix, productId: null, category: 'Pans 3kg', isPan: true, panTier: '3kg_choose' };
         }
 
+        // Scoops 125ml / 500ml / 2L headers (any flavour listed underneath belongs to that scoop/tub size!)
+        if (/^(?:scoops?\s*125\s*ml|125\s*ml\s*(?:scoops?|tubs?)|tubs?\s*125\s*ml)$/i.test(norm)) {
+          return { label: 'Scoops 125ml', productId: 'p_tubs_125ml', category: 'Tubs & Soft Serve', isPan: true };
+        }
+        if (/^(?:scoops?\s*500\s*ml|500\s*ml\s*(?:scoops?|tubs?)|tubs?\s*500\s*ml)$/i.test(norm)) {
+          return { label: 'Scoops 500ml', productId: 'p_tubs_500ml', category: 'Tubs & Soft Serve', isPan: true };
+        }
+        if (/^(?:scoops?\s*2\s*l(?:it(?:er|re)s?)?|2\s*l(?:it(?:er|re)s?)?\s*(?:scoops?|tubs?)|tubs?\s*2\s*l)$/i.test(norm)) {
+          return { label: 'Scoops 2L', productId: 'p_tubs_2l', category: 'Tubs & Soft Serve', isPan: true };
+        }
+
         // Other category/product headers
         const headerRules = [
+          { re: /^(?:twirls)$/i, label: 'Single Flavour Twirls 21', productId: 'p_sf_twirls_21', category: 'Single Flavour Twirls 21' },
+          { re: /^(?:paddles(?:\s*18)?|single\s*paddles(?:\s*18)?)$/i, label: 'Premium Single 18', productId: 'p_prem_s_18', category: 'Premium Single 18' },
+          { re: /^(?:choc\s*range|choc)$/i, label: 'Choc Single 15', productId: 'p_choc_s_15', category: 'Choc Single 15' },
+          { re: /^(?:kulfi(?:\s*14)?)$/i, label: 'Kulfi (14)', productId: 'p_kulfi_14', category: 'Kulfi (14)' },
           { re: /^(?:single\s*(?:flavour\s*)?twirls(?:\s*21)?)$/i, label: 'Single Flavour Twirls 21', productId: 'p_sf_twirls_21', category: 'Single Flavour Twirls 21' },
           { re: /^(?:assorted\s*twirls(?:\s*21)?)$/i, label: 'Assorted Twirls (21)', productId: 'p_as_twirls_21', category: 'Assorted Twirls 21' },
           { re: /^(?:single\s*(?:flavour\s*)?twirls\s*12)$/i, label: 'Single Flavour Twirls 12', productId: 'p_sf_twirls_12', category: 'Single Flavour Twirls 12' },
@@ -1101,7 +1180,7 @@
         const norm = normalizeText(desc);
         if (!norm) return false;
         const standalonePatterns = [
-          /\b(bites|gallery\s*box|fun\s*box|funbox|cph|kulfi|fruit\s*pops?|dry\s*ice|xl\s*cooler|l\s*cooler|transport|tray\s*box|mini\s*cake|single\s*serving|soft\s*serve|taster|bounty|dubai\s*choc|kinder|bonbons?|flutes)\b/i,
+          /\b(gelato\s*bites|bites|gallery\s*box|fun\s*box|funbox|cph|cpm|chm|phm|kulfi|fruit\s*pops?|dry\s*ice|xl\s*cooler|l\s*cooler|transport|tray\s*box|mini\s*cake|single\s*serving|soft\s*serve|taster|bounty|dubai\s*choc(?:olate)?|kinder|pista\s*bonbons?|bonbons?|flutes|scoops?\s*(?:125\s*ml|500\s*ml|2\s*l))\b/i,
           /\b(2\s*l(?:it(?:er|re)s?|t)?|5\s*l(?:it(?:er|re)s?|t)?|500\s*ml|125\s*ml)\s*tubs?\b/i,
           /\b(tubs?\s*(?:125\s*ml|500\s*ml|2\s*l|5\s*l))\b/i,
           /\b(single|assorted)\s+(?:flavour\s+)?(twirls|premium|choc|sorbet)\b/i,
@@ -1444,7 +1523,25 @@
         const pHits = countFlavourHits(norm, PREMIUM_FLAVOURS);
         const cHits = countFlavourHits(norm, CHOC_FLAVOURS);
         const fHits = countFlavourHits(norm, FLUTES_FLAVOURS);
+        // Strip matched Premium flavours (e.g. "Strawberry & Cream", "Mango & Cream") before checking Sorbet flavours
+        let normForSorbet = norm;
+        pHits.forEach(ph => { normForSorbet = normForSorbet.replace(normalizeText(ph), ' '); });
+        const sHits = countFlavourHits(normForSorbet, SORBET_FLAVOURS);
+        const kHits = countFlavourHits(norm, ['Cardamom & Almond', 'Persian Rose']);
         const hasAssortedWord = /\b(assorted|mix|mixed|combo)\b/i.test(norm);
+
+        if ((sHits.length >= 2 || (sHits.length >= 1 && hasAssortedWord)) && tHits.length === 0 && pHits.length === 0 && cHits.length === 0) {
+          const prod = getProductById('p_as_sorbet_12');
+          if (prod) return { matchType: 'EXACT', product: prod, candidates: [prod], reason: `Assorted Sorbet 12 mix (${sHits.join(', ')})` };
+        }
+        if (sHits.length === 1 && tHits.length === 0 && pHits.length === 0 && cHits.length === 0) {
+          const prod = getProductById('p_sorbet_12');
+          if (prod) return { matchType: 'EXACT', product: prod, candidates: [prod], reason: `Sorbet 12 flavour (${sHits[0]})` };
+        }
+        if (kHits.length >= 1 && tHits.length === 0 && pHits.length === 0 && cHits.length === 0) {
+          const prod = getProductById('p_kulfi_14');
+          if (prod) return { matchType: 'EXACT', product: prod, candidates: [prod], reason: `Kulfi 14 flavour (${kHits.join(', ')})` };
+        }
 
         if ((tHits.length >= 2 || (tHits.length >= 1 && hasAssortedWord)) && pHits.length === 0 && cHits.length === 0) {
           const prod = getProductById('p_as_twirls_21');
@@ -1645,8 +1742,22 @@
         const premHits = countFlavourHits(norm, PREMIUM_FLAVOURS);
         const chocHits = countFlavourHits(norm, CHOC_FLAVOURS);
         const fluteHits = countFlavourHits(norm, FLUTES_FLAVOURS);
+        let normForSorbet = norm;
+        premHits.forEach(ph => { normForSorbet = normForSorbet.replace(normalizeText(ph), ' '); });
+        const sorbHits = countFlavourHits(normForSorbet, SORBET_FLAVOURS);
+        const kulfiHits = countFlavourHits(norm, ['Cardamom & Almond', 'Persian Rose']);
 
         const isAssortedHint = /\b(assorted|mix|mixed|combo)\b/i.test(norm);
+
+        if ((sorbHits.length >= 2 || (sorbHits.length >= 1 && isAssortedHint)) && twirlHits.length === 0 && premHits.length === 0 && chocHits.length === 0) {
+          return { status: 'CONFIRMED', category: 'Assorted Sorbet 12 Twirls', candidates: ['Assorted Sorbet 12 Twirls'], matchedProductId: 'p_as_sorbet_12', reason: `Assorted Sorbet mix (${sorbHits.join(', ')})` };
+        }
+        if (sorbHits.length === 1 && twirlHits.length === 0 && premHits.length === 0 && chocHits.length === 0) {
+          return { status: 'CONFIRMED', category: 'Sorbet 12 Twirls', candidates: ['Sorbet 12 Twirls'], matchedProductId: 'p_sorbet_12', reason: `Sorbet flavour (${sorbHits[0]})` };
+        }
+        if (kulfiHits.length >= 1 && twirlHits.length === 0 && premHits.length === 0 && chocHits.length === 0) {
+          return { status: 'CONFIRMED', category: 'Kulfi (14)', candidates: ['Kulfi (14)'], matchedProductId: 'p_kulfi_14', reason: `Kulfi 14 flavour (${kulfiHits.join(', ')})` };
+        }
 
         // 3a. Multi-flavour assorted mixes (e.g. "Coconut, Pistachio, Mocha" or "Snickers / Lotus Crumble / Choc Mint")
         if ((twirlHits.length >= 2 || (twirlHits.length >= 1 && isAssortedHint)) && premHits.length === 0 && chocHits.length === 0) {
